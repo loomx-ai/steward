@@ -391,7 +391,39 @@ func TestFailedCleanupExecutionCanContinue(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	continueRequest := httptest.NewRequest(http.MethodPost, "/api/cleanup/"+string(aggregate.Task.ID)+"/continue?connection_id=connection-a", bytes.NewBufferString(`{"idempotency_key":"continue-execution","concurrency":37}`))
+	url := "/api/cleanup/" + string(aggregate.Task.ID) + "/continue"
+	for _, tc := range []struct {
+		connection, token string
+		want              int
+	}{
+		{"connection-a", "viewer-token", http.StatusForbidden},
+		{"connection-b", "operator-token", http.StatusNotFound},
+		{"connection-a", "operator-token", http.StatusOK},
+	} {
+		request := httptest.NewRequest(http.MethodGet, url+"-preview?connection_id="+tc.connection, nil)
+		request.Header.Set("Authorization", "Bearer "+tc.token)
+		response := httptest.NewRecorder()
+		router.ServeHTTP(response, request)
+		if response.Code != tc.want {
+			t.Fatalf("preview status=%d, want %d body=%s", response.Code, tc.want, response.Body)
+		}
+		if tc.want == http.StatusOK {
+			var preview cleanup.SkipFailedPreview
+			if err := json.Unmarshal(response.Body.Bytes(), &preview); err != nil || preview.Version == "" ||
+				len(preview.FailedAssetIDs) != 1 || preview.FailedAssetIDs[0] != "asset-a" || len(preview.ResumableAssetIDs) != 0 {
+				t.Fatalf("skip preview=%+v err=%v", preview, err)
+			}
+			skip := httptest.NewRequest(http.MethodPost, url+"?connection_id=connection-a", bytes.NewBufferString(
+				fmt.Sprintf(`{"idempotency_key":"skip","skip_failed":true,"preview_version":%q}`, preview.Version)))
+			skip.Header.Set("Authorization", "Bearer operator-token")
+			rejected := httptest.NewRecorder()
+			router.ServeHTTP(rejected, skip)
+			if rejected.Code != http.StatusConflict || !strings.Contains(rejected.Body.String(), "cleanup.no_independent_resources") {
+				t.Fatalf("empty skip status=%d body=%s", rejected.Code, rejected.Body)
+			}
+		}
+	}
+	continueRequest := httptest.NewRequest(http.MethodPost, url+"?connection_id=connection-a", bytes.NewBufferString(`{"idempotency_key":"continue-execution","concurrency":37}`))
 	continueRequest.Header.Set("Authorization", "Bearer operator-token")
 	continueResponse := httptest.NewRecorder()
 	router.ServeHTTP(continueResponse, continueRequest)

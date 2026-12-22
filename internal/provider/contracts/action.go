@@ -18,6 +18,9 @@ type ActionRequest struct {
 	// LifecycleImpacts are populated from the reviewed plan by the executor.
 	// They are not caller-supplied provider parameters.
 	LifecycleImpacts []ActionImpact `json:"lifecycle_impacts,omitempty"`
+	// DisconnectAccess comes only from the reviewed endpoint step. The
+	// applications remain outside the set of resources to delete.
+	DisconnectAccess []asset.PrivateEndpointAccess `json:"-"`
 	// PrerequisiteDeletions come from reviewed direct-child steps on which
 	// this step depends. Providers must still verify native absence.
 	PrerequisiteDeletions []ActionImpact `json:"prerequisite_deletions,omitempty"`

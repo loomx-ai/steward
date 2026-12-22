@@ -28,6 +28,7 @@ import type {
   Page,
   CleanupTaskAggregate,
   CleanupTaskListItem,
+  SkipFailedPreview,
   Principal,
   ProviderBundle,
   ProviderCatalogBundle,
@@ -879,11 +880,25 @@ export function createExecution(
   );
 }
 
+export function previewSkipFailed(
+  connectionID: string,
+  cleanupTaskID: string,
+): Promise<SkipFailedPreview> {
+  return request<SkipFailedPreview>(
+    scopedPath(
+      `/api/cleanup/${encodeURIComponent(cleanupTaskID)}/continue-preview`,
+      connectionID,
+    ),
+    { cache: "no-store" },
+  );
+}
+
 export function continueCleanupExecution(
   connectionID: string,
   cleanupTaskID: string,
   idempotencyKey: string,
   concurrency: number,
+  skipPreview?: SkipFailedPreview,
 ): Promise<ExecutionAttempt> {
   return request<ExecutionAttempt>(
     scopedPath(
@@ -892,7 +907,14 @@ export function continueCleanupExecution(
     ),
     {
       method: "POST",
-      body: JSON.stringify({ idempotency_key: idempotencyKey, concurrency }),
+      body: JSON.stringify({
+        idempotency_key: idempotencyKey,
+        concurrency,
+        ...(skipPreview && {
+          skip_failed: true,
+          preview_version: skipPreview.version,
+        }),
+      }),
     },
   );
 }

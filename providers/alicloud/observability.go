@@ -77,7 +77,7 @@ func sanitizeProviderPayload(value any) {
 		for key, item := range typed {
 			switch strings.ToLower(strings.TrimSpace(key)) {
 			case "authorization", "x-acs-accesskey-id", "x-acs-security-token",
-				"x-fc-security-token", "securitytoken", "accesskeysecret":
+				"x-fc-security-token", "securitytoken", "accesskeysecret", "whiteipgroup":
 				typed[key] = "[REDACTED]"
 			case "message":
 				if message, ok := item.(string); ok {

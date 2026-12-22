@@ -1,14 +1,12 @@
 package cleanup
 
 import (
-	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
 
 	"github.com/loomx-ai/steward/internal/core/asset"
 	"github.com/loomx-ai/steward/internal/core/plan"
-	"github.com/loomx-ai/steward/internal/persistence"
 )
 
 func routerScope(identity asset.Identity) (string, error) {
@@ -81,40 +79,6 @@ func routerScope(identity asset.Identity) (string, error) {
 		return "", fmt.Errorf("invalid native Router component")
 	}
 	return string(identity.ConnectionID) + "/gcp///compute.googleapis.com/" + strings.Join(parts[:6], "/"), nil
-}
-
-// Reviewed snapshots are authoritative for the Router scope a step reserves.
-func taskRouterScopes(task persistence.CleanupTaskAggregate) (map[asset.AssetID]string, error) {
-	result := map[asset.AssetID]string{}
-	for _, step := range task.Steps {
-		if step.Action != "delete" {
-			continue
-		}
-		raw, exists := step.Evidence[plan.EvidencePlannedAsset]
-		if !exists {
-			return nil, fmt.Errorf("reviewed cleanup asset snapshot is missing")
-		}
-		encoded, err := json.Marshal(raw)
-		if err != nil {
-			return nil, err
-		}
-		var value asset.Asset
-		if err := json.Unmarshal(encoded, &value); err != nil {
-			return nil, err
-		}
-		if value.ID == "" || value.ID != step.AssetID {
-			return nil, fmt.Errorf("reviewed cleanup asset identity is missing or changed")
-		}
-		scope, err := routerScope(value.Identity)
-		if err != nil {
-			return nil, err
-		}
-		if scope != "" && value.Identity.ConnectionID != task.Task.ConnectionID {
-			return nil, fmt.Errorf("reviewed Router mutation identity changed")
-		}
-		result[step.AssetID] = scope
-	}
-	return result, nil
 }
 
 func serializeRouterSteps(steps []plan.CleanupTaskStep, scopes map[asset.AssetID]string) ([]plan.CleanupTaskStep, error) {

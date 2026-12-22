@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/loomx-ai/steward/internal/core/execution"
 	"github.com/loomx-ai/steward/internal/core/graph"
 	"github.com/loomx-ai/steward/internal/core/plan"
+	"github.com/loomx-ai/steward/internal/persistence"
 	"github.com/loomx-ai/steward/internal/provider/contracts"
 	"github.com/loomx-ai/steward/internal/provider/spec"
 )
@@ -277,9 +279,56 @@ func TestCleanupStepsSettleWhenActiveActionIsBlockedByFailedDependency(t *testin
 			"step-image":    {Status: execution.ActionFailed},
 			"step-snapshot": {Status: execution.ActionInvoking},
 		},
+		nil,
 	)
 	if !settled || !failed {
 		t.Fatalf("settled=%t failed=%t, want blocked execution to settle as failed", settled, failed)
+	}
+}
+
+func TestSkipFailedPreviewIncludesBlockedVPCAndDelegatedRouteTable(t *testing.T) {
+	t.Parallel()
+	task := persistence.CleanupTaskAggregate{
+		Steps: []plan.CleanupTaskStep{
+			{ID: "done1", AssetID: "done1"},
+			{ID: "done2", AssetID: "done2"},
+			{ID: "endpoint", AssetID: "endpoint"},
+			{ID: "eni1", AssetID: "eni1", DependsOn: []plan.StepID{"endpoint"}},
+			{ID: "eni2", AssetID: "eni2", DependsOn: []plan.StepID{"endpoint"}},
+			{ID: "sg1", AssetID: "sg1", DependsOn: []plan.StepID{"eni1"}},
+			{ID: "sg2", AssetID: "sg2", DependsOn: []plan.StepID{"eni2"}},
+			{ID: "vsw1", AssetID: "vsw1", DependsOn: []plan.StepID{"eni1"}},
+			{ID: "vsw2", AssetID: "vsw2", DependsOn: []plan.StepID{"eni2"}},
+			{ID: "vpc", AssetID: "vpc", DependsOn: []plan.StepID{"sg1", "sg2", "vsw1", "vsw2"}},
+		},
+		ImpactItems: []plan.ImpactItem{
+			{AssetID: "route-table", Expected: plan.ExpectedDelegatedDelete, DelegatedTo: "vpc"},
+		},
+	}
+	actions := map[string]execution.ActionAttempt{
+		"done1":    {Status: execution.ActionSucceeded},
+		"done2":    {Status: execution.ActionSucceeded},
+		"endpoint": {Status: execution.ActionFailed},
+		"eni1":     {Status: execution.ActionPending},
+	}
+	preview, err := previewSkipFailed(task, execution.ExecutionAttempt{}, actions)
+	if err != nil || len(preview.ResumableAssetIDs) != 0 || len(preview.steps) != 0 ||
+		!slices.Equal(preview.FailedAssetIDs, []asset.AssetID{"endpoint"}) ||
+		!slices.Equal(preview.BlockedAssetIDs, []asset.AssetID{"eni1", "eni2", "sg1", "sg2", "vsw1", "vsw2", "vpc", "route-table"}) {
+		t.Fatalf("blocked preview=%+v err=%v", preview, err)
+	}
+
+	// An independent controller also covers its delegated child, with one job.
+	task.Steps = append(task.Steps, plan.CleanupTaskStep{ID: "other", AssetID: "other"})
+	task.ImpactItems = append(task.ImpactItems, plan.ImpactItem{AssetID: "other-child", Expected: plan.ExpectedDelegatedDelete, DelegatedTo: "other"})
+	preview, err = previewSkipFailed(task, execution.ExecutionAttempt{}, actions)
+	if err != nil || len(preview.steps) != 1 || !preview.steps["other"] ||
+		!slices.Equal(preview.ResumableAssetIDs, []asset.AssetID{"other", "other-child"}) {
+		t.Fatalf("independent preview=%+v err=%v", preview, err)
+	}
+	actions["other"] = execution.ActionAttempt{Status: execution.ActionPending, ResumeStatus: execution.ActionWaiting}
+	if _, err := previewSkipFailed(task, execution.ExecutionAttempt{}, actions); !errors.Is(err, ErrExecutionNotContinuable) {
+		t.Fatalf("a pending retry must not be treated as unstarted: %v", err)
 	}
 }
 

@@ -115,7 +115,8 @@ Steward then calls the provider's delete APIs in dependency order and reads back
 
 - **Resource results** shows each resource's status. To investigate a failure, open **Cleanup logs** and use **Filter by resource ID**.
 - **Pause** stops resources that have not started yet. Deletions already in progress finish, and the task shows **Pausing** until they do. Pausing does not revoke requests already sent or restore deleted resources. Click **Resume** to continue.
-- If resources fail, fix the cause and click **Continue**. Steward retries failed resources and continues those that have not started; completed resources do not run again.
+- On a failed or partial cleanup, click **Continue**. The default is **Retry failed**. Resolve the cause first. Completed resources do not run again.
+- Choose **Skip failed** to process only unaffected resources that have not started. Expand the lists to review what will run and what is blocked. If every remaining resource depends on a failed resource, you cannot proceed. The failure records remain available. If the remaining work finishes without new failures, the task shows **Partial** and you can still retry later.
 
 When the task finishes, scan the scope again and check retained resources and billing. **Audit** records the actor, action, and result of each cleanup.
 

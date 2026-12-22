@@ -345,6 +345,8 @@ func TestCreatorAddsDirectNetworkProductShardsForSelectedNetworks(t *testing.T) 
 			resourceKind("alicloud:vpc", "ACS::VPC::VPC", "network.vpc", "product-api"),
 			resourceKind("alicloud:vswitch", "ACS::VPC::VSwitch", "network.subnet", "product-api"),
 			resourceKind("alicloud:vpc-attachment", "ACS::CEN::TransitRouterVpcAttachment", "network.vpc_attachment", "product-api"),
+			resourceKind("alicloud:es-app", "ACS::ElasticsearchServerless::App", "database.search", "product-api"),
+			resourceKind("alicloud:es-endpoint", "ACS::ElasticsearchServerless::Endpoint", "network.endpoint", "product-api"),
 			resourceKind("alicloud:ecs", "ACS::ECS::Instance", "compute.instance", "resource-center"),
 		}},
 	}
@@ -372,7 +374,7 @@ func TestCreatorAddsDirectNetworkProductShardsForSelectedNetworks(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(created.Jobs) != 2 || len(created.Shards) != 7 {
+	if len(created.Jobs) != 2 || len(created.Shards) != 11 {
 		t.Fatalf("network product creation=%+v", created)
 	}
 	kindsByTarget := make(map[string][]asset.ResourceKindID)
@@ -384,13 +386,13 @@ func TestCreatorAddsDirectNetworkProductShardsForSelectedNetworks(t *testing.T) 
 	}
 	if got := kindsByTarget["vpc:cn-hangzhou:vpc-a"]; !reflect.DeepEqual(
 		got,
-		[]asset.ResourceKindID{"", "alicloud:vpc", "alicloud:vpc-attachment", "alicloud:vswitch"},
+		[]asset.ResourceKindID{"", "alicloud:es-app", "alicloud:es-endpoint", "alicloud:vpc", "alicloud:vpc-attachment", "alicloud:vswitch"},
 	) {
 		t.Fatalf("VPC target shard kinds=%+v", got)
 	}
 	if got := kindsByTarget["vswitch:cn-shanghai:vsw-standalone"]; !reflect.DeepEqual(
 		got,
-		[]asset.ResourceKindID{"", "alicloud:vpc-attachment", "alicloud:vswitch"},
+		[]asset.ResourceKindID{"", "alicloud:es-app", "alicloud:es-endpoint", "alicloud:vpc-attachment", "alicloud:vswitch"},
 	) {
 		t.Fatalf("vSwitch target shard kinds=%+v", got)
 	}

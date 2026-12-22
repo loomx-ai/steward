@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"mime"
 	"net/http"
+	"os"
 	"path"
 	"strings"
 	"time"
@@ -27,8 +28,8 @@ const placeholderIndex = `<!doctype html>
   <body>
     <div id="root"></div>
     <p style="font-family: sans-serif; padding: 24px; color: #5d5d6b;">
-      Web assets are not embedded in this build. Run <code>make build</code>
-      to produce a binary with the console bundled in.
+      This server was built without the web console. Stop it and run
+      <code>make run</code> from the source directory to build and start Steward with the console.
     </p>
   </body>
 </html>
@@ -156,13 +157,18 @@ func missingBundleFile(name string) bool {
 	return strings.HasPrefix(name, "assets/") && path.Ext(name) != ""
 }
 
-// placeholderHandler serves the SPA shell placeholder for page routes and 404s
-// for missing asset requests, mirroring the embedded handler's contract.
+// Only make dev starts Vite. A standalone API build may have no web server.
 func placeholderHandler() http.Handler {
+	dev := os.Getenv("STEWARD_DEV_VITE") == "1"
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		name := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
 		if missingBundleFile(name) {
 			http.NotFound(w, r)
+			return
+		}
+		if dev && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
+			w.Header().Set("Cache-Control", "no-store")
+			http.Redirect(w, r, "http://127.0.0.1:5858"+r.URL.RequestURI(), http.StatusTemporaryRedirect)
 			return
 		}
 		serveIndex(w, r, []byte(placeholderIndex), "")

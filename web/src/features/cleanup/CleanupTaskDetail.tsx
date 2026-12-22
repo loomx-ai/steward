@@ -51,6 +51,7 @@ import type {
   CleanupTask,
   CleanupTaskAggregate,
   CleanupSelector,
+  SkipFailedPreview,
   ExecutionAttempt,
   ImpactItem,
   CleanupBlocker,
@@ -135,6 +136,12 @@ import {
 import { cloudConsoleURL } from "../panorama/consoleLinks";
 import { panoramaResourcePath } from "../panorama/route";
 import { CleanupTaskEvents } from "./CleanupTaskEvents";
+import { ContinueCleanupDialog } from "./ContinueCleanupDialog";
+import {
+  defaultExecutionConcurrency,
+  ExecutionConcurrencyField,
+  parseExecutionConcurrency,
+} from "./ExecutionConcurrencyField";
 import { followCleanupTaskProgress } from "./cleanupProgress";
 import {
   confirmationMode,
@@ -154,7 +161,6 @@ interface CleanupTargetDialogState {
 }
 
 const allStatuses = "__all__";
-const defaultExecutionConcurrency = "20";
 type CleanupTaskTab = "resources" | "logs" | "review";
 const cleanupTaskTabs: CleanupTaskTab[] = ["resources", "logs", "review"];
 
@@ -162,23 +168,6 @@ function cleanupTaskTab(value: string | null): CleanupTaskTab | null {
   return cleanupTaskTabs.includes(value as CleanupTaskTab)
     ? (value as CleanupTaskTab)
     : null;
-}
-
-function parseExecutionConcurrency(value: string) {
-  if (!/^\d+$/.test(value)) return null;
-  const parsed = Number(value);
-  return Number.isInteger(parsed) && parsed >= 1 && parsed <= 100
-    ? parsed
-    : null;
-}
-
-function clampExecutionConcurrency(value: string) {
-  if (value === "") return value;
-  const parsed = Number(value);
-  if (parsed === Number.POSITIVE_INFINITY) return "100";
-  if (parsed === Number.NEGATIVE_INFINITY) return "1";
-  if (Number.isNaN(parsed)) return defaultExecutionConcurrency;
-  return String(Math.min(100, Math.max(1, Math.trunc(parsed))));
 }
 
 export function CleanupTaskDetail() {
@@ -200,9 +189,6 @@ export function CleanupTaskDetail() {
   const [continueConfirmationOpen, setContinueConfirmationOpen] =
     useState(false);
   const [executionConcurrency, setExecutionConcurrency] = useState(
-    defaultExecutionConcurrency,
-  );
-  const [continueConcurrency, setContinueConcurrency] = useState(
     defaultExecutionConcurrency,
   );
   const [dependencyAssetIDs, setDependencyAssetIDs] = useState<string[]>([]);
@@ -251,6 +237,7 @@ export function CleanupTaskDetail() {
       "pausing",
       "paused",
       "completed",
+      "partial",
       "failed",
       "canceled",
     ].includes(aggregate.task.status);
@@ -282,6 +269,10 @@ export function CleanupTaskDetail() {
     },
   });
   const attempt = latestExecution(executions.data?.items ?? []);
+  const skippedFailures = useMemo(
+    () => new Set(attempt?.skipped_failed_asset_ids),
+    [attempt?.skipped_failed_asset_ids],
+  );
   const actions = useQuery({
     queryKey: ["cleanup-actions", connection.id, attempt?.id],
     queryFn: () => listExecutionActions(connection.id, attempt!.id),
@@ -448,6 +439,13 @@ export function CleanupTaskDetail() {
     () => projectManagedResourceRows(baseResourceRows, byID),
     [baseResourceRows, byID],
   );
+  const continuationRows = useMemo(
+    () =>
+      continueConfirmationOpen
+        ? new Map(resourceRows.map((row) => [row.assetID, row]))
+        : undefined,
+    [continueConfirmationOpen, resourceRows],
+  );
   const catalog = useQuery({
     queryKey: ["catalog"],
     queryFn: listProviderCatalog,
@@ -533,7 +531,9 @@ export function CleanupTaskDetail() {
   useEffect(() => {
     if (
       !taskStatus ||
-      !["completed", "failed", "canceled", "invalidated"].includes(taskStatus)
+      !["completed", "partial", "failed", "canceled", "invalidated"].includes(
+        taskStatus,
+      )
     ) {
       return;
     }
@@ -594,12 +594,19 @@ export function CleanupTaskDetail() {
     onError: refreshRejectedExecution,
   });
   const continueExecution = useMutation({
-    mutationFn: () =>
+    mutationFn: ({
+      concurrency,
+      skipPreview,
+    }: {
+      concurrency: number;
+      skipPreview?: SkipFailedPreview;
+    }) =>
       continueCleanupExecution(
         connection.id,
         id,
         crypto.randomUUID(),
-        parseExecutionConcurrency(continueConcurrency)!,
+        concurrency,
+        skipPreview,
       ),
     onSuccess: (continued) => {
       setContinueConfirmationOpen(false);
@@ -855,6 +862,7 @@ export function CleanupTaskDetail() {
   const canContinue =
     aggregate.steps.length > 0 &&
     ((aggregate.task.status === "failed" && attempt?.status === "failed") ||
+      (aggregate.task.status === "partial" && attempt?.status === "partial") ||
       recoverableBlockedExecution);
   const canPause =
     aggregate.task.status === "executing" &&
@@ -926,7 +934,7 @@ export function CleanupTaskDetail() {
   );
   const hasExecutionResult =
     processingCount === 0 &&
-    ["completed", "failed"].includes(aggregate.task.status);
+    ["completed", "partial", "failed"].includes(aggregate.task.status);
   const distributionSegments: CleanupStatusSegment[] = [
     {
       key: "succeeded",
@@ -962,7 +970,7 @@ export function CleanupTaskDetail() {
       key: "pending",
       count: pendingCount,
       label: t(
-        aggregate.task.status === "failed"
+        ["failed", "partial"].includes(aggregate.task.status)
           ? "cleanup.resultUnprocessed"
           : "cleanup.resultPending",
         { count: pendingCount },
@@ -975,7 +983,7 @@ export function CleanupTaskDetail() {
     executions.error ??
     actions.error ??
     execute.error ??
-    continueExecution.error ??
+    (!continueConfirmationOpen ? continueExecution.error : null) ??
     pauseExecution.error ??
     resumeExecution.error;
   const inspectCleanupTarget = (
@@ -1024,7 +1032,10 @@ export function CleanupTaskDetail() {
               <Button
                 variant="destructive"
                 disabled={continueExecution.isPending}
-                onClick={() => setContinueConfirmationOpen(true)}
+                onClick={() => {
+                  continueExecution.reset();
+                  setContinueConfirmationOpen(true);
+                }}
               >
                 <Play />
                 {continueExecution.isPending
@@ -1335,6 +1346,11 @@ export function CleanupTaskDetail() {
                           />
                         </TableCell>
                         <TableCell className="max-w-md whitespace-normal break-words text-xs leading-5 text-muted-foreground">
+                          {skippedFailures.has(row.assetID) && (
+                            <span className="block font-medium text-foreground">
+                              {t("cleanup.skippedThisRun")}
+                            </span>
+                          )}
                           {statusReason && (
                             <span className="block break-words">
                               {statusReason}
@@ -1605,39 +1621,46 @@ export function CleanupTaskDetail() {
           onExecute={() => execute.mutate()}
           t={t}
         />
-        <AlertDialog
-          open={continueConfirmationOpen}
-          onOpenChange={setContinueConfirmationOpen}
-        >
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>{t("cleanup.continueTitle")}</AlertDialogTitle>
-              <AlertDialogDescription>
-                {t("cleanup.continueDetail")}
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <ExecutionConcurrencyField
-              id="continue-execution-concurrency"
-              value={continueConcurrency}
-              onChange={setContinueConcurrency}
-              t={t}
-            />
-            <AlertDialogFooter>
-              <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
-              <AlertDialogAction
-                disabled={
-                  continueExecution.isPending ||
-                  parseExecutionConcurrency(continueConcurrency) === null
-                }
-                onClick={() => continueExecution.mutate()}
-              >
-                {continueExecution.isPending
-                  ? t("cleanup.continuing")
-                  : t("cleanup.continue")}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        {continueConfirmationOpen && canContinue && (
+          <ContinueCleanupDialog
+            key={aggregate.task.id}
+            task={aggregate.task}
+            scope={scopeLabel(aggregate.task.selectors, t)}
+            actions={actions.data?.items ?? []}
+            assetName={(assetID) => resourceDisplayName(assetID, byID)}
+            resourceLabel={(assetID) => {
+              const row = continuationRows?.get(assetID);
+              const reason =
+                row &&
+                cleanupResourceStatusReason(
+                  row,
+                  byID,
+                  resourceKindsByID,
+                  locale,
+                  formatDate,
+                  t,
+                );
+              return (
+                <>
+                  <span className="text-foreground">
+                    {resourceControllerReference(assetID, byID)}
+                  </span>
+                  {reason && <span className="block">{reason}</span>}
+                </>
+              );
+            }}
+            progress={
+              <CleanupStatusDistribution
+                total={total}
+                segments={distributionSegments}
+              />
+            }
+            pending={continueExecution.isPending}
+            error={continueExecution.error}
+            onClose={() => setContinueConfirmationOpen(false)}
+            onContinue={continueExecution.mutate}
+          />
+        )}
       </PageLayout>
     </>
   );
@@ -2943,7 +2966,7 @@ export function cleanupActionDisplayStatus(
     if (executionStatus === "pausing" || executionStatus === "paused") {
       return executionStatus;
     }
-    return executionStatus === "failed" ? "skipped" : "waiting";
+    return "waiting";
   }
   if (action.skip_reason === "dirty_asset") return "ignored_dirty";
   if (
@@ -3155,7 +3178,7 @@ function updateControlledExecutionCache(
 }
 
 function isTerminalExecution(status: string) {
-  return ["succeeded", "failed", "canceled"].includes(status);
+  return ["succeeded", "partial", "failed", "canceled"].includes(status);
 }
 
 function isActiveExecution(status: string) {
@@ -3177,7 +3200,8 @@ export function shouldPollCleanupActions(
   if (!executionStatus) return false;
   if (executionStatus === "paused") return false;
   if (!isTerminalExecution(executionStatus)) return true;
-  if (executionStatus === "canceled") return false;
+  if (executionStatus === "canceled" || executionStatus === "partial")
+    return false;
   if (executionStatus === "succeeded" && actions.length === 0) return true;
   return actions.some((action) => !isTerminalAction(action.status));
 }
@@ -3223,8 +3247,8 @@ function CleanupStatusDistribution({
   total,
   segments,
 }: {
-  title: string;
-  totalLabel: string;
+  title?: string;
+  totalLabel?: string;
   total: number;
   segments: CleanupStatusSegment[];
 }) {
@@ -3232,10 +3256,14 @@ function CleanupStatusDistribution({
 
   return (
     <section className="space-y-2.5">
-      <div className="flex items-center justify-between gap-4 text-sm">
-        <strong>{title}</strong>
-        <span className="tabular-nums text-muted-foreground">{totalLabel}</span>
-      </div>
+      {title && (
+        <div className="flex items-center justify-between gap-4 text-sm">
+          <strong>{title}</strong>
+          <span className="tabular-nums text-muted-foreground">
+            {totalLabel}
+          </span>
+        </div>
+      )}
       <div
         role="img"
         aria-label={summary}
@@ -3583,7 +3611,6 @@ function ExecutionConfirmation({
             id="execution-concurrency"
             value={concurrency}
             onChange={setConcurrency}
-            t={t}
           />
           {typedNames.map((name) => (
             <div className="space-y-2" key={name}>
@@ -3634,44 +3661,6 @@ function ExecutionConfirmation({
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
-  );
-}
-
-function ExecutionConcurrencyField({
-  id,
-  value,
-  onChange,
-  t,
-}: {
-  id: string;
-  value: string;
-  onChange: (value: string) => void;
-  t: any;
-}) {
-  const descriptionID = `${id}-description`;
-  return (
-    <div className="space-y-2">
-      <Label htmlFor={id}>{t("cleanup.concurrency")}</Label>
-      <Input
-        id={id}
-        type="number"
-        inputMode="numeric"
-        min={1}
-        max={100}
-        step={1}
-        value={value}
-        aria-describedby={descriptionID}
-        onBlur={() => {
-          if (value === "") onChange(defaultExecutionConcurrency);
-        }}
-        onChange={(event) =>
-          onChange(clampExecutionConcurrency(event.target.value))
-        }
-      />
-      <p id={descriptionID} className="text-xs text-muted-foreground">
-        {t("cleanup.concurrencyRange")}
-      </p>
-    </div>
   );
 }
 

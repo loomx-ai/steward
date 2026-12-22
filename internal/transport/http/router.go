@@ -157,6 +157,7 @@ func NewRouter(dependencies Dependencies) http.Handler {
 			router.Get("/cleanup/{id}/progress", requireRole(RoleViewer, api.cleanupTaskProgress))
 			router.Get("/cleanup/{id}/executions", requireRole(RoleViewer, api.listCleanupTaskExecutions))
 			router.Post("/cleanup/{id}/executions", requireRole(RoleOperator, api.createExecution))
+			router.Get("/cleanup/{id}/continue-preview", requireRole(RoleOperator, api.previewSkipFailed))
 			router.Post("/cleanup/{id}/continue", requireRole(RoleOperator, api.continueExecution))
 			router.Post("/cleanup/{id}/pause", requireRole(RoleOperator, api.pauseExecution))
 			router.Post("/cleanup/{id}/resume", requireRole(RoleOperator, api.resumeExecution))

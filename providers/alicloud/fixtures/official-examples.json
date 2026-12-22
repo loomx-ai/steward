@@ -13810,6 +13810,116 @@
     }
    ]
   },
+  "es-serverless@2023-06-27#GetApp": {
+   "requestId": "2C5DAA30-****-5181-9B87-9D6181016197",
+   "result": {
+    "appId": "test-app-abc",
+    "appName": "es-severless-test-app",
+    "appType": "STANDARD",
+    "chargeType": "POSTPAY",
+    "createTime": "2022-08-15T11:20:52.370Z",
+    "description": "这是一个demo应用",
+    "instanceId": "es-serverless-***17位id**",
+    "modifiedTime": "2022-08-15T11:21:50.000Z",
+    "network": [
+     {
+      "domain": "test-123.public.cn-hangzhou.es-serverless.aliyuncs.com",
+      "enabled": true,
+      "port": 9200,
+      "type": "PUBLIC_ES",
+      "whiteIpGroup": [
+       {
+        "groupName": "test",
+        "ips": [
+         "127.0.0.1"
+        ]
+       }
+      ]
+     }
+    ],
+    "ownerId": "*******7595",
+    "privateNetwork": [
+     {
+      "domain": "test-123.private.cn-hangzhou.es-serverless.aliyuncs.com",
+      "enabled": true,
+      "port": 9200,
+      "pvlEndpointId": "ep-aaaddd**",
+      "type": "PRIVATE_ES",
+      "vpcId": "vpc-bp16ul4pwsg1mjni***",
+      "whiteIpGroup": [
+       {
+        "groupName": "test",
+        "ips": [
+         "127.0.0.1"
+        ]
+       }
+      ]
+     }
+    ],
+    "regionId": "cn-hangzhou",
+    "scenario": "GENERAL",
+    "status": "ACTIVE",
+    "tags": [
+     {
+      "key": "B2",
+      "value": "例例例"
+     }
+    ],
+    "version": "7.10"
+   }
+  },
+  "es-serverless@2023-06-27#ListApps": {
+   "requestId": "2C5DAA30-****-5181-9B87-9D6181016197",
+   "result": [
+    {
+     "appId": "test-abc",
+     "appName": "es-severless-test-app\n",
+     "appType": "STANDARD",
+     "createTime": "2022-12-27T07:09:11.000Z",
+     "description": "这是一个demo应用",
+     "instanceId": "es-serverless-***17位id**",
+     "modifiedTime": "2022-12-27T07:09:11.000Z\n",
+     "ownerId": "*********7595",
+     "regionId": "cn-hangzhou",
+     "status": "ACTIVE",
+     "tags": [
+      {
+       "key": "B2",
+       "value": "例例例"
+      }
+     ],
+     "version": "7.10"
+    }
+   ],
+   "totalCount": 4
+  },
+  "es-serverless@2023-06-27#ListEndpoints": {
+   "requestId": "D6030CE6-9FEB-5B2F-84AC-3ADE3CBA89E5",
+   "result": [
+    {
+     "connectionStatus": "Pending",
+     "created": 1701259721,
+     "domain": "ep-bp1i522d****a3.epsrv-bp1f****gei.cn-hangzhou.privatelink.aliyuncs.com",
+     "endpointId": "essep-2f46b743f60****",
+     "endpointZones": [
+      {
+       "vSwitchId": "vsw-bp194pz9iez****",
+       "zoneId": "cn-hangzhou-k"
+      }
+     ],
+     "name": "test",
+     "resourceId": "ep-bp1id41dd116e52e****\n",
+     "securityGroupIds": [
+      "sg-bp1278950t9ykn2s****"
+     ],
+     "status": "Active",
+     "type": "VPC",
+     "updated": 1701259721,
+     "vpcId": "vpc-uf6gykvwcirp886ef****"
+    }
+   ],
+   "totalCount": 10
+  },
   "eventbridge@2020-04-01#GetEventBus": {
    "Code": "Success",
    "Data": {

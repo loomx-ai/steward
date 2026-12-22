@@ -22,7 +22,7 @@ make build
 ./bin/steward --version
 ```
 
-`make build` embeds the web console in the executable. Plain `go install` does not include the web console.
+`make build` embeds the web console in the executable and leaves any running server unchanged. Stop the old server, run `./bin/steward server start`, and open [http://127.0.0.1:8585](http://127.0.0.1:8585). You can also build and start the server with `make run`. Plain `go install` does not include the web console.
 
 SQLite asset search uses the FTS5 module, which the Go SQLite driver only compiles in with the `sqlite_fts5` build tag. The Makefile passes it; pass `-tags sqlite_fts5` yourself to any other `go build`, `go test`, `go vet` or `go install`.
 
@@ -34,7 +34,9 @@ SQLite asset search uses the FTS5 module, which the Go SQLite driver only compil
 make dev
 ```
 
-Open [http://127.0.0.1:5858](http://127.0.0.1:5858). The frontend supports hot reload and its proxy generates an API token automatically. Do not run `make run` at the same time: both use the same API port.
+Open [http://127.0.0.1:5858](http://127.0.0.1:5858). The frontend supports hot reload and its proxy generates an API token automatically. In development, page links on port 8585 redirect to 5858. The API stays on 8585.
+
+`make dev` stores data in `./.steward` in the repository, separate from the default `~/.steward` directory. To view tasks in the default directory, stop the development servers with Ctrl+C and run `make run`. Both modes use port 8585.
 
 ## Run checks
 

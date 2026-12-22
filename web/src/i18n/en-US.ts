@@ -655,6 +655,30 @@ const enUS = {
   "cleanup.stepReview": "Review",
   "cleanup.continue": "Continue",
   "cleanup.continueTitle": "Continue this cleanup?",
+  "cleanup.failureHandling": "Handling failed resources",
+  "cleanup.retryFailed": "Retry failed",
+  "cleanup.skipFailed": "Skip failed",
+  "cleanup.retryAndContinue": "Retry and continue",
+  "cleanup.skipAndContinue": "Skip and continue",
+  "cleanup.continueCount": "Continue cleanup ({count})",
+  "cleanup.retryProtected": "Check that resource protection has been removed",
+  "cleanup.retryResource":
+    "Retry deleting {name} and continue cleaning up unprocessed resources in dependency order.",
+  "cleanup.skipSummary": "Skip {name} this time and keep the failure record.",
+  "cleanup.failedCount": "{count} failed resources",
+  "cleanup.skipNone": "Nothing can be cleaned up after skipping",
+  "cleanup.skipProtected":
+    "The remaining resources depend on {name}, which is protected. Resolve the protection issue before retrying.",
+  "cleanup.skipBlocked":
+    "The remaining resources have unmet dependencies. Resolve the failures before retrying.",
+  "cleanup.skipEmpty":
+    "No unprocessed resources remain. Resolve the failures before retrying.",
+  "cleanup.continueResources": "Continue cleanup",
+  "cleanup.blockedResources": "Blocked by dependencies",
+  "cleanup.reviewBlocked": "View blocked resources",
+  "cleanup.resourceCount": "{count}",
+  "cleanup.skippedThisRun": "Skipped this time",
+  "cleanup.reloadPreview": "Reload preview",
   "cleanup.continueDetail":
     "Failed resources will be retried and resources that have not started will continue. Completed resources will not run again.",
   "cleanup.continuing": "Continuing…",
@@ -947,6 +971,7 @@ const enUS = {
   "domain.not_actionable": "Cleanup unsupported",
   "domain.managed_by_controller": "Managed by controller",
   "domain.pre_delete_image_visibility_change": "Pre-delete change",
+  "domain.private_endpoint_disconnect": "Disconnect private access",
   "domain.scaling_group_force_delete": "Force delete",
   "domain.lifecycle_conflict": "Lifecycle conflict",
   "domain.lifecycle_cycle": "Lifecycle cycle",
@@ -1034,6 +1059,10 @@ const enUS = {
   "error.server.unavailable": "The service is temporarily unavailable.",
   "error.cleanup.confirmation_invalid":
     "The required cleanup confirmation is missing or does not match.",
+  "error.cleanup.continuation_changed":
+    "The cleanup scope changed. Open Continue again to review the latest scope.",
+  "error.cleanup.no_independent_resources":
+    "No resources can be cleaned up after skipping failures.",
   "error.cleanup.not_continuable":
     "This cleanup is no longer failed or has no unfinished resources.",
   "error.cleanup.not_pausable": "This cleanup is not currently running.",
@@ -1079,6 +1108,8 @@ const enUS = {
     "This resource belongs to a ROS Stack. Direct cleanup is allowed, but cleaning it through the Stack is recommended.",
   "error.pre_delete_image_visibility_change":
     "This public custom image will be changed to private before deletion.",
+  "error.private_endpoint_disconnect":
+    "Keep application {app_name} and disconnect its private {access} access through endpoint {endpoint_id}.",
   "error.scaling_group_force_delete":
     "This scaling group contains {instance_count} instance(s). They will be released by force deletion.",
   "error.arc_shared_license_removal":

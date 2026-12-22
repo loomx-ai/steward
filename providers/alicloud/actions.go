@@ -373,6 +373,11 @@ func (h *ResourceAction) Execute(ctx context.Context, request contracts.ActionRe
 	if err != nil {
 		return contracts.ActionResult{}, err
 	}
+	if len(request.DisconnectAccess) != 0 {
+		if err := h.disconnectESAccess(ctx, request); err != nil {
+			return contracts.ActionResult{}, err
+		}
+	}
 	result, err := h.provider.Invoke(ctx, contracts.Invocation{
 		ConnectionID: h.connectionID,
 		Operation:    operation, Scope: map[string]string{"region": h.region},
@@ -415,6 +420,14 @@ func (h *ResourceAction) Execute(ctx context.Context, request contracts.ActionRe
 	}
 	if err := batchDeleteItemFailure(operation, result); err != nil {
 		return contracts.ActionResult{}, err
+	}
+	if h.nativeType == ESServerlessEndpointNativeType {
+		// The published result is boolean, but the live API also acknowledges
+		// deletion with the managed endpoint ID. Absence still requires readback.
+		receipt := result.Data["result"]
+		if !boolValue(receipt) && receipt != request.Asset.Identity.NativeID {
+			return contracts.ActionResult{}, fmt.Errorf("Elasticsearch Serverless did not confirm endpoint deletion (request %s)", result.RequestID)
+		}
 	}
 	if h.nativeType == DataWorksResourceGroupNativeType &&
 		dataWorksResourceGroupAlreadyDeleted(result.Data) {
@@ -2529,11 +2542,13 @@ func (h *ResourceAction) prepareDeletion(
 	request contracts.ActionRequest,
 ) (deletionPreparation, error) {
 	protection := h.action.DeletionProtection
-	if protection == nil {
+	// DeleteApp addresses apps by reusable name. Check the immutable identity
+	// again at execution time, even after a successful earlier preflight.
+	if protection == nil && h.nativeType != ESServerlessAppNativeType && h.nativeType != ESServerlessEndpointNativeType {
 		return deletionPreparation{exists: true}, nil
 	}
 	read := h.action.Read
-	if protection.Read != nil {
+	if protection != nil && protection.Read != nil {
 		read = protection.Read
 	}
 	readback, result, resource, err := h.readDetails(ctx, request, *read)
@@ -2555,6 +2570,9 @@ func (h *ResourceAction) prepareDeletion(
 		if h.nativeType == KMSKeyNativeType {
 			preparation.data = kmsScheduledDeletionData(resource)
 		}
+		return preparation, nil
+	}
+	if protection == nil {
 		return preparation, nil
 	}
 	actual := strings.TrimSpace(stringValue(valueAtPath(resource, protection.Path)))
@@ -4036,6 +4054,9 @@ func (h *ResourceAction) readDetails(
 			State:  "absent",
 			Data:   result.Data,
 		}, result, nil, nil
+	}
+	if err := verifyESServerlessRead(request.Asset, result.Data); err != nil {
+		return contracts.ReadbackResult{}, result, nil, err
 	}
 	resource, exists, err := readbackResource(
 		result.Data,

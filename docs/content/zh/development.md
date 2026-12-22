@@ -22,7 +22,7 @@ make build
 ./bin/steward --version
 ```
 
-`make build` 将 Web 控制台打包进可执行文件。单独执行 `go install` 不包含 Web 控制台。
+`make build` 将 Web 控制台打包进可执行文件，不会重启正在运行的服务。停止旧服务后，执行 `./bin/steward server start`，打开 [http://127.0.0.1:8585](http://127.0.0.1:8585)。也可以直接用 `make run` 构建并启动。单独执行 `go install` 不包含 Web 控制台。
 
 SQLite 的资源搜索依赖 FTS5 模块，Go SQLite 驱动只有在 `sqlite_fts5` 构建标签下才会编译它。Makefile 已经带上该标签；自行执行 `go build`、`go test`、`go vet` 或 `go install` 时也要加上 `-tags sqlite_fts5`。
 
@@ -34,7 +34,9 @@ SQLite 的资源搜索依赖 FTS5 模块，Go SQLite 驱动只有在 `sqlite_fts
 make dev
 ```
 
-打开 [http://127.0.0.1:5858](http://127.0.0.1:5858)。前端支持热更新，开发代理会自动生成 API 令牌，无需手动登录。不要同时运行 `make run`，两者会使用同一个 API 端口。
+打开 [http://127.0.0.1:5858](http://127.0.0.1:5858)。前端支持热更新，开发代理会自动生成 API 令牌，无需手动登录。开发时，8585 上的页面链接会跳转到 5858，API 仍由 8585 提供。
+
+`make dev` 使用仓库下的 `./.steward`，与默认的 `~/.steward` 数据分开。要查看原来的任务，先用 Ctrl+C 停止开发服务，再用 `make run` 启动。两种模式共用 8585 端口。
 
 ## 运行检查
 

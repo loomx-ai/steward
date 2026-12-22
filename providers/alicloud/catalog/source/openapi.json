@@ -800,6 +800,47 @@
         "x-operation-call": {"product":"elasticsearch","version":"2017-06-13","style":"ROA","protocol":"HTTPS","method":"DELETE","path":"/openapi/logstashes/{InstanceId}","endpoint":"elasticsearch.{region}.aliyuncs.com","request_body_type":"json","body_type":"json","parameter_position":"query","idempotency_parameter":"clientToken"}
       }
     },
+    "/es-serverless/instances": {
+      "get": {
+        "operationId": "ElasticsearchServerless.ListApps",
+        "x-operation-name": "ListApps",
+        "x-operation-call": {"product":"es-serverless","version":"2023-06-27","style":"ROA","protocol":"HTTPS","method":"GET","path":"/openapi/es-serverless/instances","endpoint":"es-serverless.{region}.aliyuncs.com","request_body_type":"json","body_type":"json","parameter_position":"query"}
+      }
+    },
+    "/es-serverless/instances/{appName}": {
+      "get": {
+        "operationId": "ElasticsearchServerless.GetApp",
+        "x-operation-name": "GetApp",
+        "x-operation-call": {"product":"es-serverless","version":"2023-06-27","style":"ROA","protocol":"HTTPS","method":"GET","path":"/openapi/es-serverless/instances/{appName}","endpoint":"es-serverless.{region}.aliyuncs.com","request_body_type":"json","body_type":"json","parameter_position":"query"}
+      },
+      "delete": {
+        "operationId": "ElasticsearchServerless.DeleteApp",
+        "x-operation-name": "DeleteApp",
+        "x-operation-call": {"product":"es-serverless","version":"2023-06-27","style":"ROA","protocol":"HTTPS","method":"DELETE","path":"/openapi/es-serverless/instances/{appName}","endpoint":"es-serverless.{region}.aliyuncs.com","request_body_type":"json","body_type":"json","parameter_position":"query"}
+      }
+    },
+    "/es-serverless/instances/{appName}/private-networks": {
+      "put": {
+        "operationId": "ElasticsearchServerless.UpdatePrivateNetwrok",
+        "x-destructive": true,
+        "x-operation-name": "UpdatePrivateNetwrok",
+        "x-operation-call": {"product":"es-serverless","version":"2023-06-27","style":"ROA","protocol":"HTTPS","method":"PUT","path":"/openapi/es-serverless/instances/{appName}/private-networks","endpoint":"es-serverless.{region}.aliyuncs.com","request_body_type":"json","body_type":"json","parameter_position":"body"}
+      }
+    },
+    "/es-serverless/endpoints": {
+      "get": {
+        "operationId": "ElasticsearchServerless.ListEndpoints",
+        "x-operation-name": "ListEndpoints",
+        "x-operation-call": {"product":"es-serverless","version":"2023-06-27","style":"ROA","protocol":"HTTPS","method":"GET","path":"/openapi/es-serverless/endpoints","endpoint":"es-serverless.{region}.aliyuncs.com","request_body_type":"json","body_type":"json","parameter_position":"query"}
+      }
+    },
+    "/es-serverless/endpoints/{endpointId}": {
+      "delete": {
+        "operationId": "ElasticsearchServerless.DeleteEndpoint",
+        "x-operation-name": "DeleteEndpoint",
+        "x-operation-call": {"product":"es-serverless","version":"2023-06-27","style":"ROA","protocol":"HTTPS","method":"DELETE","path":"/openapi/es-serverless/endpoints/{endpointId}","endpoint":"es-serverless.{region}.aliyuncs.com","request_body_type":"json","body_type":"json","parameter_position":"query"}
+      }
+    },
     "/ess/scaling-groups": {
       "get": {
         "operationId": "ESS.DescribeScalingGroups",
@@ -4329,6 +4370,8 @@
     {"nativeType": "ACS::ESS::ScalingGroup", "class": "compute.scaling_group", "displayName": "Auto Scaling Group", "scopeKinds": ["region"]},
     {"nativeType": "ACS::Elasticsearch::Instance", "class": "database.search", "displayName": "Elasticsearch Instance", "scopeKinds": ["region"]},
     {"nativeType": "ACS::Elasticsearch::Logstash", "class": "data.pipeline", "displayName": "Logstash Instance", "scopeKinds": ["region"]},
+    {"nativeType": "ACS::ElasticsearchServerless::App", "class": "database.search", "displayName": "Elasticsearch Serverless Application", "scopeKinds": ["region"]},
+    {"nativeType": "ACS::ElasticsearchServerless::Endpoint", "class": "network.endpoint", "displayName": "Elasticsearch Serverless VPC Endpoint", "scopeKinds": ["region"]},
     {"nativeType": "ACS::EmrServerlessSpark::Workspace", "class": "data.workspace", "displayName": "EMR Serverless Spark Workspace", "scopeKinds": ["region"]},
     {"nativeType": "ACS::ESA::Site", "class": "network.edge_site", "displayName": "Edge Security Acceleration Site", "scopeKinds": ["global"]},
     {"nativeType": "ACS::EventBridge::EventBus", "class": "messaging.event_bus", "displayName": "Event Bus", "scopeKinds": ["region"]},

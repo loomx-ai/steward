@@ -48,6 +48,7 @@ var topologyEnrichers = map[string]func(
 	dtsInstanceNativeType:        enrichDTSInventoryTopology,
 	ossBucketNativeType:          enrichOSSBucketProperties,
 	polarDBApplicationNativeType: enrichPolarDBApplicationTopology,
+	ESServerlessAppNativeType:    enrichESServerlessAppTopology,
 	KMSKeyNativeType:             enrichKMSKeyMetadata,
 }
 

@@ -39,10 +39,25 @@ func (a *API) createExecution(response http.ResponseWriter, request *http.Reques
 	writeJSON(response, http.StatusAccepted, projectExecutionTiming(attempt, nil, time.Now().UTC()))
 }
 
+func (a *API) previewSkipFailed(response http.ResponseWriter, request *http.Request) {
+	principal, _ := principalFromContext(request.Context())
+	preview, err := a.dependencies.CleanupTasks.PreviewSkipFailed(
+		request.Context(), selectedConnectionID(request), plan.CleanupTaskID(chi.URLParam(request, "id")), principal.Subject,
+	)
+	if err != nil {
+		writeExecutionError(response, err)
+		return
+	}
+	response.Header().Set("Cache-Control", "no-store")
+	writeJSON(response, http.StatusOK, preview)
+}
+
 func (a *API) continueExecution(response http.ResponseWriter, request *http.Request) {
 	var input struct {
 		IdempotencyKey string `json:"idempotency_key"`
 		Concurrency    *int   `json:"concurrency"`
+		SkipFailed     bool   `json:"skip_failed"`
+		PreviewVersion string `json:"preview_version"`
 	}
 	if err := decodeJSON(request, &input); err != nil {
 		writeError(response, http.StatusBadRequest, err)
@@ -52,6 +67,7 @@ func (a *API) continueExecution(response http.ResponseWriter, request *http.Requ
 	attempt, err := a.dependencies.CleanupTasks.ContinueExecution(request.Context(), cleanup.ContinueExecutionRequest{
 		ConnectionID: selectedConnectionID(request), CleanupTaskID: plan.CleanupTaskID(chi.URLParam(request, "id")),
 		RequestedBy: principal.Subject, IdempotencyKey: input.IdempotencyKey, Concurrency: input.Concurrency,
+		SkipFailed: input.SkipFailed, PreviewVersion: input.PreviewVersion,
 	})
 	if err != nil {
 		writeExecutionError(response, err)
@@ -94,6 +110,10 @@ func writeExecutionError(response http.ResponseWriter, err error) {
 		writeAPIError(response, http.StatusBadRequest, APIError{Code: "cleanup.confirmation_invalid", Message: err.Error()})
 	case errors.Is(err, cleanup.ErrExecutionNotContinuable):
 		writeAPIError(response, http.StatusConflict, APIError{Code: "cleanup.not_continuable", Message: err.Error()})
+	case errors.Is(err, cleanup.ErrContinuationChanged):
+		writeAPIError(response, http.StatusConflict, APIError{Code: "cleanup.continuation_changed", Message: err.Error()})
+	case errors.Is(err, cleanup.ErrNoIndependentResources):
+		writeAPIError(response, http.StatusConflict, APIError{Code: "cleanup.no_independent_resources", Message: err.Error()})
 	case errors.Is(err, cleanup.ErrExecutionNotPausable):
 		writeAPIError(response, http.StatusConflict, APIError{Code: "cleanup.not_pausable", Message: err.Error()})
 	case errors.Is(err, cleanup.ErrExecutionNotResumable):

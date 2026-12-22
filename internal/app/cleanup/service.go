@@ -71,6 +71,8 @@ type ContinueExecutionRequest struct {
 	RequestedBy    string             `json:"requested_by"`
 	IdempotencyKey string             `json:"idempotency_key"`
 	Concurrency    *int               `json:"concurrency,omitempty"`
+	SkipFailed     bool               `json:"skip_failed,omitempty"`
+	PreviewVersion string             `json:"preview_version,omitempty"`
 }
 
 type ExecutionConfirmation struct {
@@ -82,6 +84,8 @@ var (
 	ErrExecutionConfirmation          = errors.New("cleanup execution confirmation is invalid")
 	ErrExecutionConcurrency           = errors.New("cleanup execution concurrency is invalid")
 	ErrExecutionNotContinuable        = errors.New("cleanup execution cannot continue")
+	ErrContinuationChanged            = errors.New("cleanup continuation scope changed")
+	ErrNoIndependentResources         = errors.New("no independent cleanup resources remain")
 	ErrInventoryReconciliationPending = errors.New("inventory relationship reconciliation is pending")
 	ErrTaskNotEditable                = errors.New("cleanup task cannot be updated in its current state")
 )
@@ -795,76 +799,35 @@ func (s *Service) ContinueExecution(ctx context.Context, request ContinueExecuti
 	var semanticErr error
 	var continued execution.ExecutionAttempt
 	err = s.repositories.WithTx(ctx, func(repositories persistence.Repositories) error {
-		aggregate, err := repositories.CleanupTasks().GetTask(ctx, request.CleanupTaskID)
+		aggregate, attempt, err := latestCleanupExecution(ctx, repositories, request.ConnectionID, request.CleanupTaskID, ErrExecutionNotContinuable)
 		if err != nil {
 			return err
 		}
-		if request.ConnectionID != "" && aggregate.Task.ConnectionID != request.ConnectionID {
-			return persistence.ErrNotFound
-		}
-		executions, err := repositories.Executions().ListCleanupTaskExecutions(
-			ctx,
-			aggregate.Task.ConnectionID,
-			string(aggregate.Task.ID),
-			persistence.ListOptions{Limit: 500},
-		)
-		if err != nil {
-			return err
-		}
-		if len(executions.Items) == 0 {
-			return fmt.Errorf("%w: cleanup task %q has no execution", ErrExecutionNotContinuable, request.CleanupTaskID)
-		}
-		attempt := executions.Items[len(executions.Items)-1]
 		if attempt.ContinueIdempotencyKey == idempotencyKey {
-			if effectiveExecutionConcurrency(attempt) != concurrency {
+			if effectiveExecutionConcurrency(attempt) != concurrency || request.SkipFailed != (len(attempt.SkippedFailedAssetIDs) > 0) {
 				return persistence.ErrConflict
 			}
 			continued = attempt
 			return nil
 		}
-		if err := ensureInventoryReconciled(ctx, repositories.Inventory(), []asset.ConnectionID{aggregate.Task.ConnectionID}); err != nil {
-			return err
-		}
-		if err := ensureContinuationGraphFresh(ctx, repositories, aggregate.Task); err != nil {
-			return err
-		}
-		relationships, err := repositories.Graph().ListRelationshipsByAssetIDs(
-			ctx,
-			aggregate.Task.ResolvedAssetIDs,
-		)
+		state, err := s.prepareContinuation(ctx, repositories, &aggregate, attempt, actor)
 		if err != nil {
 			return err
 		}
-		// Tasks created before created-from relationships participated in
-		// deletion ordering have immutable step IDs but may be missing the
-		// safety edge. Preserve those IDs while backfilling the edge so both
-		// execution and the UI represent the dependent resource as waiting.
-		var inferredDependencyCount int
-		aggregate.Steps, inferredDependencyCount = appendCreatedFromTaskDependencies(
-			aggregate.Steps,
-			relationships,
-		)
-		actions, err := repositories.Executions().ListActions(ctx, attempt.ID)
-		if err != nil {
-			return err
-		}
-		actionByStep := make(map[string]execution.ActionAttempt, len(actions))
-		for _, action := range actions {
-			actionByStep[action.CleanupTaskStepID] = action
-		}
-		recoveredBlockedExecution := false
-		if aggregate.Task.Status != plan.StatusFailed || attempt.Status != execution.ExecutionFailed {
-			if aggregate.Task.Status == plan.StatusExecuting &&
-				attempt.Status == execution.ExecutionRunning {
-				settled, failed := cleanupStepsSettled(aggregate.Steps, actionByStep)
-				recoveredBlockedExecution = settled && failed
+		var skip SkipFailedPreview
+		if request.SkipFailed {
+			skip, err = previewSkipFailed(aggregate, attempt, state.actions)
+			if err != nil {
+				return err
 			}
-			if !recoveredBlockedExecution {
-				return fmt.Errorf("%w: cleanup task %q is not failed: task=%s execution=%s", ErrExecutionNotContinuable, request.CleanupTaskID, aggregate.Task.Status, attempt.Status)
+			if request.PreviewVersion != "" && request.PreviewVersion != skip.Version {
+				return ErrContinuationChanged
 			}
-		}
-		if err := s.executionAuthorizer.AuthorizeExecution(ctx, actor, plannedExecutionAssetIDs(aggregate)); err != nil {
-			return err
+			if len(skip.steps) == 0 || len(skip.FailedAssetIDs) == 0 {
+				return ErrNoIndependentResources
+			}
+		} else if request.PreviewVersion != "" {
+			return ErrContinuationChanged
 		}
 		currentAssets, err := repositories.Inventory().ListAssetsByIDs(
 			ctx,
@@ -881,6 +844,14 @@ func (s *Service) ContinueExecution(ctx context.Context, request ContinueExecuti
 		now := s.clock()
 		if err := connectionapp.GuardActiveWork(ctx, repositories, aggregate.Task.ConnectionID, now); err != nil {
 			return err
+		}
+		// A competing continuation may have committed before the connection lock.
+		current, err := repositories.Executions().GetExecution(ctx, attempt.ID)
+		if err != nil {
+			return err
+		}
+		if current.ContinueCount != attempt.ContinueCount || current.Status != attempt.Status {
+			return ErrContinuationChanged
 		}
 		if err := s.guardSharedConfiguration(ctx, repositories, aggregate, attempt.ID); err != nil {
 			// Preserve completed-operation proofs even when another scope still
@@ -909,6 +880,7 @@ func (s *Service) ContinueExecution(ctx context.Context, request ContinueExecuti
 		attempt.Concurrency = concurrency
 		attempt.ContinueIdempotencyKey = idempotencyKey
 		attempt.ContinueCount++
+		attempt.SkippedFailedAssetIDs = skip.FailedAssetIDs
 		attempt.FailureReason = ""
 		attempt.FinishedAt = nil
 		if attempt.StartedAt == nil {
@@ -918,7 +890,7 @@ func (s *Service) ContinueExecution(ctx context.Context, request ContinueExecuti
 			return err
 		}
 		aggregate.Task.Status = plan.StatusExecuting
-		if inferredDependencyCount > 0 {
+		if state.inferredDependencyCount > 0 {
 			if err := repositories.CleanupTasks().ReplaceTask(
 				ctx,
 				aggregate.Task,
@@ -935,7 +907,10 @@ func (s *Service) ContinueExecution(ctx context.Context, request ContinueExecuti
 		impactItems := append([]plan.ImpactItem(nil), aggregate.ImpactItems...)
 		impactItemsChanged := false
 		for _, step := range aggregate.Steps {
-			action, exists := actionByStep[string(step.ID)]
+			if request.SkipFailed && !skip.steps[step.ID] {
+				continue
+			}
+			action, exists := state.actions[string(step.ID)]
 			retryableSkip := exists && retryableProviderSkip(action)
 			managedVerification := exists &&
 				(step.Action == plan.ActionVerifyManagedAbsent ||
@@ -1043,8 +1018,11 @@ func (s *Service) ContinueExecution(ctx context.Context, request ContinueExecuti
 			Evidence: map[string]any{
 				"cleanup_task_id": request.CleanupTaskID, "idempotency_key": idempotencyKey,
 				"continue_count": attempt.ContinueCount, "concurrency": concurrency, "resumed_asset_ids": resumedAssetIDs,
-				"inferred_dependency_count":   inferredDependencyCount,
-				"recovered_blocked_execution": recoveredBlockedExecution,
+				"inferred_dependency_count":   state.inferredDependencyCount,
+				"recovered_blocked_execution": state.recoveredBlockedExecution,
+				"skip_failed":                 request.SkipFailed,
+				"skipped_failed_asset_ids":    skip.FailedAssetIDs,
+				"blocked_asset_ids":           skip.BlockedAssetIDs,
 			}, CreatedAt: now,
 		}); err != nil {
 			return err
@@ -1053,6 +1031,7 @@ func (s *Service) ContinueExecution(ctx context.Context, request ContinueExecuti
 			ID: execution.OutboxEventID(idgen.MustNew("evt")), Topic: "execution.continued",
 			AggregateID: fmt.Sprintf("%s:continue:%d", attempt.ID, attempt.ContinueCount), Payload: map[string]any{
 				"cleanup_task_id": aggregate.Task.ID, "continue_count": attempt.ContinueCount, "concurrency": concurrency,
+				"skip_failed": request.SkipFailed, "skipped_failed_asset_ids": skip.FailedAssetIDs,
 			}, CreatedAt: now,
 		}); err != nil {
 			return err
@@ -1517,6 +1496,13 @@ func lifecycleComponentFromSnapshot(selected []asset.AssetID, allAssets []asset.
 		assetsByID[id] = value
 		for _, relationship := range relationshipsByEndpoint[id] {
 			relationshipsByKey[relationshipIdentity(relationship)] = relationship
+			// Include the retained consumer in the review hash and protection
+			// checks, without selecting it or following its other VPCs.
+			if value.Identity.NativeType == esServerlessEndpoint && relationship.TargetAssetID == id && esAccessRelationship(relationship) {
+				if app, ok := available[relationship.SourceAssetID]; ok && app.Identity.NativeType == esServerlessApp {
+					assetsByID[app.ID] = app
+				}
+			}
 			if relationship.ClosedAt == nil && relationship.SourceAssetID == id && relationship.Evidence[graph.RelationshipEvidenceRequiredDeletion] == true {
 				if endpoint := relationship.TargetAssetID; endpoint != "" {
 					if _, seen := queued[endpoint]; !seen {
@@ -1583,6 +1569,9 @@ func plannedExecutionAssetIDs(aggregate persistence.CleanupTaskAggregate) []asse
 	for _, step := range aggregate.Steps {
 		if step.Action == "delete" {
 			ids[step.AssetID] = true
+			for _, access := range step.DisconnectAccess {
+				ids[access.AppAssetID] = true
+			}
 		}
 	}
 	for _, impact := range aggregate.ImpactItems {
@@ -1772,8 +1761,12 @@ func appendSelectionBlockers(values []plan.Blocker, input plan.Input, solved pla
 		selected[id] = struct{}{}
 	}
 	plannedDeletion := make(map[asset.AssetID]struct{}, len(solved.Steps)+len(solved.ImpactItems))
+	disconnects := map[[2]asset.AssetID]bool{}
 	for _, step := range solved.Steps {
 		plannedDeletion[step.AssetID] = struct{}{}
+		for _, access := range step.DisconnectAccess {
+			disconnects[[2]asset.AssetID{access.AppAssetID, step.AssetID}] = true
+		}
 	}
 	for _, impact := range solved.ImpactItems {
 		if impact.Expected == plan.ExpectedDelegatedDelete {
@@ -1809,6 +1802,9 @@ func appendSelectionBlockers(values []plan.Blocker, input plan.Input, solved pla
 		_, targetPlanned := plannedDeletion[relationship.TargetAssetID]
 		_, sourcePlanned := plannedDeletion[relationship.SourceAssetID]
 		if !targetPlanned || sourcePlanned {
+			continue
+		}
+		if esAccessRelationship(relationship) && disconnects[[2]asset.AssetID{relationship.SourceAssetID, relationship.TargetAssetID}] {
 			continue
 		}
 		_, targetSelected := selected[relationship.TargetAssetID]
@@ -2082,6 +2078,8 @@ func isNetworkFoundation(value asset.Asset) bool {
 	switch value.Identity.NativeType {
 	case "ACS::VPC::VPC",
 		"ACS::VPC::VSwitch",
+		esServerlessEndpoint,
+		"ACS::PrivateLink::VpcEndpoint",
 		"ACS::ALB::LoadBalancer",
 		"ACS::NLB::LoadBalancer",
 		"ACS::VPN::CustomerGateway",

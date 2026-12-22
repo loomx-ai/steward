@@ -23,6 +23,7 @@ import {
   listConnectionRegions,
   listProviderCatalog,
   pauseCleanupExecution,
+  previewSkipFailed,
   resumeCleanupExecution,
   streamCleanupTaskProgress,
   type CleanupProgressEvent,
@@ -54,6 +55,7 @@ vi.mock("@/api/client", async (importOriginal) => ({
   listConnectionRegions: vi.fn(),
   listProviderCatalog: vi.fn(),
   pauseCleanupExecution: vi.fn(),
+  previewSkipFailed: vi.fn(),
   resumeCleanupExecution: vi.fn(),
   streamCleanupTaskProgress: vi.fn(),
 }));
@@ -208,6 +210,7 @@ beforeEach(() => {
   sessionStorage.clear();
   vi.mocked(addCleanupTaskAssets).mockReset();
   vi.mocked(continueCleanupExecution).mockReset();
+  vi.mocked(previewSkipFailed).mockReset();
   vi.mocked(createExecution).mockReset();
   vi.mocked(findAssets).mockReset();
   vi.mocked(getCleanupTaskLogs).mockReset();
@@ -422,6 +425,46 @@ it("deep-links cleanup task tabs and keeps tab changes in the URL", async () => 
 
   await user.click(screen.getByRole("tab", { name: "Cleanup targets" }));
   expect(screen.getByTestId("location")).toHaveTextContent("/cleanup/cln-1");
+});
+
+it("shows which application is retained and which endpoint loses private access before cleanup", async () => {
+  const aggregate = await getCleanupTask("connection-a", "cln-1");
+  vi.mocked(getCleanupTask).mockResolvedValue({
+    ...aggregate,
+    task: {
+      ...aggregate.task,
+      status: "ready",
+      blockers: [],
+      warnings: [
+        {
+          code: "private_endpoint_disconnect",
+          asset_id: "stack-child",
+          message: "fallback",
+          evidence: {
+            app_name: "search",
+            endpoint_id: "essep-a",
+            access: "Elasticsearch / Kibana",
+          },
+        },
+      ],
+    },
+  });
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={["/cleanup/cln-1"]}>
+        <LocaleProvider>
+          <Routes>
+            <Route path="/cleanup/:id" element={<CleanupTaskDetailHarness />} />
+          </Routes>
+        </LocaleProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  expect(
+    await screen.findByText(
+      "Keep application search and disconnect its private Elasticsearch / Kibana access through endpoint essep-a.",
+    ),
+  ).toBeVisible();
 });
 
 it("sets bounded concurrency when starting cleanup", async () => {
@@ -803,6 +846,7 @@ it("continues a failed cleanup even while a resource action is active", async ()
   expect(concurrency).toHaveValue(1);
   await user.clear(concurrency);
   await user.type(concurrency, "37");
+  expect(within(dialog).queryByRole("tab")).not.toBeInTheDocument();
   await user.click(within(dialog).getByRole("button", { name: "Continue" }));
 
   await waitFor(() =>
@@ -811,11 +855,117 @@ it("continues a failed cleanup even while a resource action is active", async ()
       "cln-failed",
       expect.any(String),
       37,
+      undefined,
     ),
   );
   expect(
     screen.queryByRole("button", { name: "Continue" }),
   ).not.toBeInTheDocument();
+});
+
+it("keeps partial cleanups retryable and prevents submission when the preview fails or all resources are blocked", async () => {
+  const user = userEvent.setup();
+  localStorage.setItem("steward.locale", "zh-CN");
+  vi.mocked(getCleanupTask).mockResolvedValue({
+    task: {
+      id: "cln-partial",
+      connection_id: "connection-a",
+      status: "partial",
+      selectors: [{ kind: "asset", asset_id: "vpc" }],
+      resolved_asset_ids: ["endpoint", "vpc", "done"],
+      revision: {
+        inventory_revision: "inventory-1",
+        graph_revision: "graph-1",
+        spec_bundle_revision: "bundle-1",
+        spec_hash: "spec-1",
+      },
+      scan_coverage: { status: "complete" },
+      snapshot_hash: "snapshot-partial",
+      created_by: "operator",
+      created_at: "2026-08-03T00:00:00Z",
+    },
+    steps: ["endpoint", "vpc", "done"].map((id) => ({
+      id,
+      asset_id: id,
+      cleanup_task_id: "cln-partial",
+      kind: "direct",
+      action: "delete",
+      depends_on: id === "vpc" ? ["endpoint"] : [],
+    })),
+    impact_items: [],
+  });
+  vi.mocked(findAssets).mockResolvedValue(systemRouteTableAssets());
+  vi.mocked(listCleanupTaskExecutions).mockResolvedValue({
+    items: [
+      {
+        id: "execution-partial",
+        connection_id: "connection-a",
+        cleanup_task_id: "cln-partial",
+        status: "partial",
+        skipped_failed_asset_ids: ["endpoint"],
+        requested_by: "operator",
+        idempotency_key: "partial",
+        created_at: "2026-08-03T00:00:01Z",
+      },
+    ],
+  });
+  vi.mocked(listExecutionActions).mockResolvedValue({
+    items: ["endpoint", "done"].map((id) => ({
+      id,
+      execution_id: "execution-partial",
+      cleanup_task_step_id: id,
+      asset_id: id,
+      action: "delete",
+      status: id === "done" ? "succeeded" : "failed",
+      provider_error:
+        id === "done"
+          ? undefined
+          : { category: "protected", message: "Protected" },
+      idempotency_key: id,
+      spec_bundle_revision: "bundle-1",
+      spec_hash: "spec-1",
+      created_at: "2026-08-03T00:00:02Z",
+      updated_at: "2026-08-03T00:00:03Z",
+    })),
+  });
+  vi.mocked(previewSkipFailed)
+    .mockRejectedValueOnce(new Error("Preview unavailable"))
+    .mockResolvedValue({
+      version: "v2",
+      failed_asset_ids: ["endpoint"],
+      blocked_asset_ids: ["vpc"],
+      resumable_asset_ids: [],
+    });
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={["/cleanup/cln-partial"]}>
+        <LocaleProvider>
+          <Routes>
+            <Route path="/cleanup/:id" element={<CleanupTaskDetailHarness />} />
+          </Routes>
+        </LocaleProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByText("部分完成")).toBeVisible();
+  expect(await screen.findByText("本次已跳过")).toBeVisible();
+  expect(
+    await screen.findByRole("img", { name: "1 个成功, 1 个失败, 1 个未处理" }),
+  ).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "继续" }));
+  const dialog = within(screen.getByRole("alertdialog"));
+  await user.click(dialog.getByRole("tab", { name: "跳过失败项" }));
+  expect(await dialog.findByText("Preview unavailable")).toBeVisible();
+  expect(dialog.getByRole("button", { name: "跳过并继续" })).toBeDisabled();
+  await user.click(dialog.getByRole("button", { name: "重新加载" }));
+  expect(await dialog.findByText("跳过后没有可清理的资源")).toBeVisible();
+  expect(dialog.queryByRole("spinbutton")).toBeNull();
+  expect(dialog.getByRole("button", { name: "跳过并继续" })).toBeDisabled();
+  await user.click(dialog.getByRole("button", { name: "取消" }));
+  expect(continueCleanupExecution).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "继续" }));
+  expect(screen.getByRole("button", { name: "重试并继续" })).toBeEnabled();
+  expect(streamCleanupTaskProgress).not.toHaveBeenCalled();
 });
 
 it("shows the exact scheduled KMS key deletion time in the local timezone as a success reason", async () => {
@@ -2508,6 +2658,56 @@ it("shows managed VPC resources and blocked dependency chains as waiting", async
       "Waiting for dependency sg-production to be deleted (2 dependencies in total).",
     ),
   ).toBeVisible();
+
+  const preview = {
+    version: "v1",
+    failed_asset_ids: ["security-group"],
+    resumable_asset_ids: ["vswitch"],
+    blocked_asset_ids: ["vpc", "route-table"],
+  };
+  vi.mocked(previewSkipFailed).mockResolvedValue(preview);
+  vi.mocked(continueCleanupExecution).mockResolvedValue({
+    id: "execution-vpc-waiting",
+    connection_id: "connection-a",
+    cleanup_task_id: "cln-vpc-waiting",
+    status: "running",
+    skipped_failed_asset_ids: ["security-group"],
+    requested_by: "operator",
+    idempotency_key: "execution-vpc-waiting",
+    created_at: "2026-08-03T00:00:01Z",
+  });
+  await user.click(screen.getByRole("button", { name: "Continue" }));
+  const dialog = within(screen.getByRole("alertdialog"));
+  expect(dialog.getByRole("tab", { name: "Retry failed" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  expect(previewSkipFailed).not.toHaveBeenCalled();
+  await user.click(dialog.getByRole("tab", { name: "Skip failed" }));
+  const confirm = await dialog.findByRole("button", {
+    name: "Continue cleanup (1)",
+  });
+  expect(previewSkipFailed).toHaveBeenCalledWith(
+    "connection-a",
+    "cln-vpc-waiting",
+  );
+  await user.click(dialog.getByText("Blocked by dependencies"));
+  expect(await dialog.findByText(/vtb-system/)).toBeVisible();
+  expect(
+    dialog.getByText(/Waiting for dependency sg-production/),
+  ).toBeVisible();
+  await user.click(dialog.getByText("Continue cleanup"));
+  expect(await dialog.findByText(/vsw-production/)).toBeVisible();
+  await user.click(confirm);
+  expect(continueCleanupExecution).toHaveBeenCalledWith(
+    "connection-a",
+    "cln-vpc-waiting",
+    expect.any(String),
+    20,
+    preview,
+  );
+  expect(await screen.findByText("Skipped this time")).toBeVisible();
+  expect(screen.getByText(/The security group is still in use/)).toBeVisible();
 });
 
 it("shows a failed ECS system disk as waiting for its selected instance", async () => {

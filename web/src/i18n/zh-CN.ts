@@ -636,6 +636,28 @@ const zhCN: Messages = {
   "cleanup.stepReview": "复核",
   "cleanup.continue": "继续",
   "cleanup.continueTitle": "继续此清理任务？",
+  "cleanup.failureHandling": "失败项处理方式",
+  "cleanup.retryFailed": "重试失败项",
+  "cleanup.skipFailed": "跳过失败项",
+  "cleanup.retryAndContinue": "重试并继续",
+  "cleanup.skipAndContinue": "跳过并继续",
+  "cleanup.continueCount": "继续清理 {count} 个资源",
+  "cleanup.retryProtected": "请确认资源保护已解除",
+  "cleanup.retryResource":
+    "将重试删除 {name}，并按依赖顺序继续清理未处理的资源。",
+  "cleanup.skipSummary": "本次跳过 {name}，保留失败记录。",
+  "cleanup.failedCount": "{count} 个失败项",
+  "cleanup.skipNone": "跳过后没有可清理的资源",
+  "cleanup.skipProtected":
+    "剩余资源依赖受保护的 {name}。请先处理保护限制，再重试。",
+  "cleanup.skipBlocked": "剩余资源的依赖尚未满足。请先处理失败原因，再重试。",
+  "cleanup.skipEmpty": "没有未处理的资源。请先处理失败原因，再重试。",
+  "cleanup.continueResources": "继续清理",
+  "cleanup.blockedResources": "依赖受阻，暂不清理",
+  "cleanup.reviewBlocked": "查看受阻资源",
+  "cleanup.resourceCount": "{count} 个",
+  "cleanup.skippedThisRun": "本次已跳过",
+  "cleanup.reloadPreview": "重新加载",
   "cleanup.continueDetail":
     "将重试失败的资源，并继续尚未开始的资源。已完成的资源不会重复清理。",
   "cleanup.continuing": "正在继续…",
@@ -921,6 +943,7 @@ const zhCN: Messages = {
   "domain.not_actionable": "不支持清理",
   "domain.managed_by_controller": "由控制器管理",
   "domain.pre_delete_image_visibility_change": "删除前调整",
+  "domain.private_endpoint_disconnect": "解除私网关联",
   "domain.scaling_group_force_delete": "强制删除",
   "domain.lifecycle_conflict": "生命周期冲突",
   "domain.lifecycle_cycle": "生命周期环",
@@ -1008,6 +1031,9 @@ const zhCN: Messages = {
     "缺少所需的清理确认，或输入的名称不匹配。",
   "error.cleanup.not_continuable":
     "该清理任务已不再处于失败状态，或没有未完成资源。",
+  "error.cleanup.continuation_changed":
+    "清理范围已变化，请重新打开「继续」确认最新范围。",
+  "error.cleanup.no_independent_resources": "跳过失败项后没有可清理的资源。",
   "error.cleanup.not_pausable": "该清理任务当前未在运行。",
   "error.cleanup.not_resumable": "该清理任务当前未暂停。",
   "error.cleanup.invalidated":
@@ -1044,6 +1070,8 @@ const zhCN: Messages = {
     "此资源属于 ROS Stack。允许直接清理，但建议通过 Stack 统一清理。",
   "error.pre_delete_image_visibility_change":
     "该公开自定义镜像会先自动转为私有镜像，再执行删除。",
+  "error.private_endpoint_disconnect":
+    "保留应用 {app_name}，解除其通过终端节点 {endpoint_id} 的 {access} 私网访问。",
   "error.scaling_group_force_delete":
     "该伸缩组仍包含 {instance_count} 个实例；强制删除时会一并释放。",
   "error.arc_shared_license_removal":

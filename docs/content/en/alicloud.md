@@ -40,6 +40,7 @@ Grant RAM read permissions for the types you scan:
 | Regions and network selection | `vpc:DescribeRegions`, `vpc:DescribeVpcs`, `vpc:DescribeVSwitches` | Discovers regions, VPCs, and vSwitches. |
 | ECS inventory | `ecs:DescribeInstances`, plus reads for the other types you select | Instances, disks, and network interfaces each use their own service API. |
 | Database encryption keys | `rds:DescribeDBInstanceTDE`, `rds:DescribeDBInstanceEncryptionKey`, `polardb:DescribeDBClusterTDE`, `kvstore:DescribeInstanceTDEStatus`, `kvstore:DescribeEncryptionKey` | Identifies the KMS keys that RDS, PolarDB, and Redis use. Without them, scans of those types fail, and deleting a KMS key stays blocked until a complete scan succeeds. |
+| Elasticsearch Serverless | `es-serverless:ListApps`, `es-serverless:GetApp`, `es-serverless:ListEndpoint` | Finds applications and their private connections. The [ListEndpoints](https://help.aliyun.com/zh/es/developer-reference/api-es-serverless-2023-06-27-listendpoints) API uses a singular RAM action name. |
 | RAM membership and attachments | `ram:ListUsersForGroup`, `ram:ListEntitiesForPolicy` | Identifies group members and the principals of custom policies, so the connection's own groups and policies stay protected. |
 | Other services | The service's List, Get, and Describe permissions | Each additional type needs its own reads; there is no fixed minimum policy that covers every service. |
 
@@ -69,7 +70,7 @@ For the complete workflow, follow [Your first inventory](./tutorials/first-inven
 
 ## Resource coverage
 
-Steward identifies 203 Alibaba Cloud resource types, 177 of which have a native cleanup action. Other types that Resource Center returns appear as read-only inventory. Every service API call is pinned to the official metadata published at api.aliyun.com, and each list and read response path is checked against the official response schema and example. Coverage is still growing and does not yet include every Alibaba Cloud product.
+Steward identifies 205 Alibaba Cloud resource types, 179 of which have a native cleanup action. Other types that Resource Center returns appear as read-only inventory. Every service API call is pinned to the official metadata published at api.aliyun.com, and each list and read response path is checked against the official response schema and example. Coverage is still growing and does not yet include every Alibaba Cloud product.
 
 Common types:
 
@@ -78,7 +79,7 @@ Common types:
 | Compute and applications | ECS instances, disks, and network interfaces; SAE; EMR; Elastic Desktop Service |
 | Networking | VPCs, vSwitches, security groups, NAT gateways, EIPs |
 | Load balancing | ALB, NLB, and CLB instances with their listeners and server groups |
-| Databases | RDS, Redis, PolarDB |
+| Databases and search | RDS, Redis, PolarDB, Elasticsearch Serverless applications and managed VPC endpoints |
 | Messaging and events | Kafka, RocketMQ, and RabbitMQ with their topics and consumer groups; EventBridge |
 | Storage, logs, and images | OSS, Simple Log Service, Container Registry |
 | Monitoring and governance | CloudMonitor, Cloud Config |
@@ -112,6 +113,7 @@ ECS instances, ACK clusters, Auto Scaling groups, ALB, NLB, and CLB instances, E
 | --- | --- |
 | ECS instances | Deletion force-stops a running instance and releases it. Review the effect on the instance and its related resources. |
 | VPCs and vSwitches | Review instances, network interfaces, gateways, and other dependencies. Resolve blockers caused by dependencies outside your selection. |
+| Elasticsearch Serverless | In Beijing, Hangzhou, Shanghai, and Shenzhen, scans link applications to managed VPC endpoints and their underlying PrivateLink endpoints. VPC cleanup keeps the applications, disconnects Elasticsearch and Kibana access through the selected endpoints (`es-serverless:UpdatePrivateNetwork`), and checks the other private connections and public settings before deleting the managed endpoints (`es-serverless:DeleteEndpoint`). Steward verifies that PrivateLink releases the endpoints and network interfaces. Standalone endpoint deletion is blocked while the endpoint is in use. Applications explicitly selected for deletion are deleted first (`es-serverless:DeleteApp`). |
 | OSS buckets | Objects, versions, retention settings, and other provider conditions can prevent deletion. Follow the review findings and the OSS response. |
 | ALB, NLB, and CLB instances | Listeners and CLB virtual server groups are deleted first, each as its own step. Server groups, CLB access control lists, and certificates are independent resources: the provider rejects deleting one that a listener or forwarding rule still uses. Server groups managed by an ALB Ingress controller are not deleted directly. |
 | Kafka, RocketMQ 4.0, and RocketMQ 5.0 instances | Topics and consumer groups are deleted first, each as its own step, confirmed while the instance can still be queried. RocketMQ 4.0 topics are deleted only when this account owns them, never when another account authorized them. Deleting a topic discards its messages. |

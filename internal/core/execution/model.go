@@ -20,6 +20,7 @@ const (
 	ExecutionPausing   ExecutionStatus = "pausing"
 	ExecutionPaused    ExecutionStatus = "paused"
 	ExecutionSucceeded ExecutionStatus = "succeeded"
+	ExecutionPartial   ExecutionStatus = "partial"
 	ExecutionFailed    ExecutionStatus = "failed"
 	ExecutionCanceled  ExecutionStatus = "canceled"
 )
@@ -72,6 +73,7 @@ type ExecutionAttempt struct {
 	IdempotencyKey         string             `json:"idempotency_key"`
 	ContinueIdempotencyKey string             `json:"continue_idempotency_key,omitempty"`
 	ContinueCount          int                `json:"continue_count,omitempty"`
+	SkippedFailedAssetIDs  []asset.AssetID    `json:"skipped_failed_asset_ids,omitempty"`
 	CreatedAt              time.Time          `json:"created_at"`
 	StartedAt              *time.Time         `json:"started_at,omitempty"`
 	FinishedAt             *time.Time         `json:"finished_at,omitempty"`

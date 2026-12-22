@@ -798,6 +798,12 @@ func (c *Creator) inventorySource(provider asset.Provider, kind asset.ResourceKi
 }
 
 func networkProductKindMatchesTarget(kind asset.ResourceKind, targetKind asset.ScanTargetKind) bool {
+	// Serverless access is discovered through the product API. The app may
+	// refer to several VPCs, so filter its private endpoints after enrichment.
+	switch kind.NativeType {
+	case "ACS::ElasticsearchServerless::App", "ACS::ElasticsearchServerless::Endpoint":
+		return targetKind == asset.ScanTargetVPC || targetKind == asset.ScanTargetVSwitch
+	}
 	switch strings.TrimSpace(kind.Class) {
 	case "network.vpc":
 		return targetKind == asset.ScanTargetVPC

@@ -40,6 +40,7 @@ navTitle: "阿里云"
 | 地域与网络选择 | `vpc:DescribeRegions`、`vpc:DescribeVpcs`、`vpc:DescribeVSwitches` | 发现地域、VPC 和交换机。 |
 | ECS 盘点 | `ecs:DescribeInstances`，以及所选其他类型的读取权限 | 实例、磁盘、网卡分别使用各自的产品 API。 |
 | 数据库加密密钥 | `rds:DescribeDBInstanceTDE`、`rds:DescribeDBInstanceEncryptionKey`、`polardb:DescribeDBClusterTDE`、`kvstore:DescribeInstanceTDEStatus`、`kvstore:DescribeEncryptionKey` | 识别 RDS、PolarDB、Redis 使用的 KMS 密钥。缺少这些权限时，对应类型的扫描会失败，且在完整扫描成功之前，删除 KMS 密钥会一直被阻断。 |
+| Elasticsearch Serverless | `es-serverless:ListApps`、`es-serverless:GetApp`、`es-serverless:ListEndpoint` | 识别应用及其私网连接。查询托管终端节点的 [ListEndpoints](https://help.aliyun.com/zh/es/developer-reference/api-es-serverless-2023-06-27-listendpoints) 接口使用单数权限名。 |
 | RAM 成员与授权 | `ram:ListUsersForGroup`、`ram:ListEntitiesForPolicy` | 识别用户组成员和自定义策略的授权对象，从而保护连接自身使用的用户组和策略。 |
 | 其他云产品 | 对应产品的 List、Get、Describe 权限 | 每增加一种资源类型就需要相应的读取权限；不存在覆盖所有产品的固定最小权限清单。 |
 
@@ -69,7 +70,7 @@ navTitle: "阿里云"
 
 ## 资源覆盖范围
 
-Steward 识别 203 类阿里云资源，其中 177 类具有原生清理操作；资源中心返回的其他类型以只读清单展示。所有产品 API 调用都锁定到 api.aliyun.com 发布的官方元数据，列表与读取的响应路径均逐一对照官方响应结构和示例验证。覆盖范围仍在扩展，尚未涵盖阿里云的全部产品。
+Steward 识别 205 类阿里云资源，其中 179 类具有原生清理操作；资源中心返回的其他类型以只读清单展示。所有产品 API 调用都锁定到 api.aliyun.com 发布的官方元数据，列表与读取的响应路径均逐一对照官方响应结构和示例验证。覆盖范围仍在扩展，尚未涵盖阿里云的全部产品。
 
 常用资源类型：
 
@@ -78,7 +79,7 @@ Steward 识别 203 类阿里云资源，其中 177 类具有原生清理操作�
 | 计算与应用 | ECS 实例、磁盘和网卡；SAE；EMR；无影云电脑 |
 | 网络 | VPC、交换机、安全组、NAT 网关、弹性公网 IP |
 | 负载均衡 | ALB、NLB、CLB 实例及其监听和服务器组 |
-| 数据库 | RDS、Redis、PolarDB |
+| 数据库和搜索 | RDS、Redis、PolarDB、Elasticsearch Serverless 应用和托管终端节点 |
 | 消息与事件 | Kafka、RocketMQ、RabbitMQ 及其 Topic 和消费组；事件总线 |
 | 存储、日志与镜像 | OSS、日志服务、容器镜像服务 |
 | 监控与治理 | 云监控、配置审计 |
@@ -111,6 +112,7 @@ ECS 实例、ACK 集群、弹性伸缩组、ALB/NLB/CLB 实例、弹性公网 IP
 | 资源 | 行为 |
 | --- | --- |
 | ECS 实例 | 删除时会强制停止运行中的实例并释放。执行前核对对实例及关联资源的影响。 |
+| Elasticsearch Serverless | 在北京、杭州、上海和深圳地域，扫描会关联应用、托管终端节点和底层 PrivateLink 终端节点。清理 VPC 时保留应用，自动解除该 VPC 目标节点的 Elasticsearch 和 Kibana 私网关联（需 `es-serverless:UpdatePrivateNetwork`），核验其他连接和公网配置未变后，删除托管节点（`es-serverless:DeleteEndpoint`）并确认底层节点和网卡已释放。单独清理仍在使用的节点会受阻。明确选择一并清理关联应用时，先删除应用（`es-serverless:DeleteApp`）。 |
 | VPC 与交换机 | 先审查实例、网卡、网关等依赖。存在选择范围外的依赖时，按任务中的阻断项处理。 |
 | OSS 存储桶 | 对象、版本、保留策略或其他云端条件可能阻止删除。以审核结果和 OSS 返回信息为准。 |
 | ALB、NLB、CLB 实例 | 先逐项删除其监听和 CLB 虚拟服务器组。服务器组、CLB 访问控制策略组和证书是独立资源：仍被监听或转发规则使用时，云端会拒绝删除；由 ALB Ingress 管理的服务器组不会直接删除。 |

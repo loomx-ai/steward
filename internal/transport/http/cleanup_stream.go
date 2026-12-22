@@ -267,7 +267,9 @@ func (a *API) writeCleanupProgress(response http.ResponseWriter, request *http.R
 			wrote = true
 		}
 	}
-	return wrote, settled && progress.actionsDone && isTerminalExecutionStatus(latest.Status), nil
+	// A skipped dependency may leave an existing action pending indefinitely.
+	// The worker only publishes partial after all independent work has settled.
+	return wrote, settled && (progress.actionsDone || latest.Status == execution.ExecutionPartial) && isTerminalExecutionStatus(latest.Status), nil
 }
 
 // writeCleanupTaskChanges writes the full aggregate on the first call or when
@@ -363,7 +365,7 @@ func cleanupLogFilter(request *http.Request) persistence.CleanupLogFilter {
 
 func isTerminalCleanupStatus(status plan.Status) bool {
 	switch status {
-	case plan.StatusCompleted, plan.StatusFailed, plan.StatusCanceled, plan.StatusInvalidated:
+	case plan.StatusCompleted, plan.StatusPartial, plan.StatusFailed, plan.StatusCanceled, plan.StatusInvalidated:
 		return true
 	default:
 		return false
@@ -372,7 +374,7 @@ func isTerminalCleanupStatus(status plan.Status) bool {
 
 func isTerminalExecutionStatus(status execution.ExecutionStatus) bool {
 	switch status {
-	case execution.ExecutionSucceeded, execution.ExecutionFailed, execution.ExecutionCanceled:
+	case execution.ExecutionSucceeded, execution.ExecutionPartial, execution.ExecutionFailed, execution.ExecutionCanceled:
 		return true
 	default:
 		return false

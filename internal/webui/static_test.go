@@ -11,6 +11,7 @@ import (
 )
 
 func TestHandlerServesIndexWithoutRedirect(t *testing.T) {
+	t.Setenv("STEWARD_DEV_VITE", "")
 	handler := Handler()
 	for _, target := range []string{"/", "/index.html", "/cleanup/cln-example"} {
 		t.Run(target, func(t *testing.T) {
@@ -29,7 +30,22 @@ func TestHandlerServesIndexWithoutRedirect(t *testing.T) {
 	}
 }
 
+func TestDevPageRedirectPreservesDeepLink(t *testing.T) {
+	t.Setenv("STEWARD_DEV_VITE", "1")
+	h := placeholderHandler()
+	for _, target := range []string{"/", "/cleanup/cln-example?tab=logs&name=a%2Fb", "/assets/ast-example"} {
+		for _, method := range []string{http.MethodGet, http.MethodHead} {
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, httptest.NewRequest(method, target, nil))
+			if rec.Code != http.StatusTemporaryRedirect || rec.Header().Get("Location") != "http://127.0.0.1:5858"+target || rec.Header().Get("Cache-Control") != "no-store" {
+				t.Fatalf("%s %s: status=%d headers=%v", method, target, rec.Code, rec.Header())
+			}
+		}
+	}
+}
+
 func TestHandlerReturnsNotFoundForMissingAssets(t *testing.T) {
+	t.Setenv("STEWARD_DEV_VITE", "1")
 	recorder := httptest.NewRecorder()
 	Handler().ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/assets/missing.js", nil))
 	if recorder.Code != http.StatusNotFound {

@@ -2234,6 +2234,45 @@ resources:
     tests include restarted SQLite scan, graph and execution workers. Data Factory is a
     functional candidate rather than Logstash feature equivalence; emulator/live-cloud
     acceptance remains open.
+- alicloud: ACS::ElasticsearchServerless::App
+  spec: providers/alicloud/specs/elasticsearch-serverless-app.yaml
+  class: database.search
+  baseline:
+    inventory_source: product-api
+    scope: region
+    actions:
+    - delete
+    enrichment: true
+  gcp:
+    resources:
+    - discoveryengine.googleapis.com/Engine
+  azure:
+    resources:
+    - Microsoft.Search/searchServices
+  aws:
+    resources:
+    - AWS::OpenSearchServerless::Collection
+  status: pending_verification
+- alicloud: ACS::ElasticsearchServerless::Endpoint
+  spec: providers/alicloud/specs/elasticsearch-serverless-endpoint.yaml
+  class: network.endpoint
+  baseline:
+    inventory_source: product-api
+    scope: region
+    actions:
+    - delete
+  gcp:
+    resources:
+    - compute.googleapis.com/ForwardingRule
+  azure:
+    resources:
+    - Microsoft.Search/searchServices/privateEndpointConnections
+  aws:
+    resources:
+    - AWS::EC2::VPCEndpoint
+  status: pending_verification
+  notes: These candidates cover private connectivity. Service ownership and
+    delegated release of the underlying endpoint require separate verification.
 - alicloud: ACS::EmrServerlessSpark::Workspace
   spec: providers/alicloud/specs/emr-serverless-workspace.yaml
   class: data.workspace

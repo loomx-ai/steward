@@ -18,8 +18,8 @@ const (
 	privateLinkSystemSecurityGroupSource = "privatelink:service-managed-security-group"
 )
 
-// PrivateLinkEndpoints maps the ENI created for each endpoint zone to the
-// endpoint that owns and removes it.
+// PrivateLinkEndpoints links managed endpoints to their service and maps
+// endpoint zones to the interfaces and security groups they manage.
 type PrivateLinkEndpoints struct{}
 
 func NewPrivateLinkEndpoints() *PrivateLinkEndpoints {
@@ -37,6 +37,7 @@ func (*PrivateLinkEndpoints) Contribute(
 	byNativeID := indexAssetsByNativeID(ordered)
 	systemGroupsByName := privateLinkSystemSecurityGroupsByName(ordered)
 	result := governance.Contribution{}
+	contributeESServerless(&result, ordered, byNativeID)
 	for _, endpoint := range ordered {
 		if endpoint.Identity.Provider != asset.ProviderAliCloud ||
 			endpoint.Identity.NativeType != privateLinkEndpointNativeType {

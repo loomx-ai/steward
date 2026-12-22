@@ -421,7 +421,11 @@ func (r *Runtime) invoke(ctx context.Context, credential *contracts.Credential, 
 	if operationName == "" {
 		operationName = operation.Key()
 	}
-	execution.LogCloudAPIRequest(ctx, service, operationName, contracts.CloudLogPayload(ctx, canonical.Parameters))
+	logParameters := canonical.Parameters
+	if canonical.Operation == esUpdatePrivateNetwork {
+		logParameters = map[string]any{"appName": canonical.Parameters["appName"]}
+	}
+	execution.LogCloudAPIRequest(ctx, service, operationName, contracts.CloudLogPayload(ctx, logParameters))
 	read := readOperation(operationName)
 	if !read {
 		contracts.NoteWrite(ctx)
@@ -438,7 +442,10 @@ func (r *Runtime) invoke(ctx context.Context, credential *contracts.Credential, 
 		}
 		return contracts.InvocationResult{}, normalized
 	}
-	responsePayload := contracts.CloudLogPayload(ctx, result.Data)
+	responsePayload := map[string]any{}
+	if canonical.Operation != esGetApp && canonical.Operation != esUpdatePrivateNetwork {
+		responsePayload = contracts.CloudLogPayload(ctx, result.Data)
+	}
 	responsePayload["RequestId"] = result.RequestID
 	responsePayload["OperationId"] = result.OperationID
 	execution.LogCloudAPIResponse(ctx, service, operationName, responsePayload)

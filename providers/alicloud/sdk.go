@@ -467,6 +467,14 @@ func invokeProductAPICaller(
 		request.Query = queryParameters(parameters)
 	case "body":
 		request.Body = parameters
+		if operation.Key() == esUpdatePrivateNetwork {
+			body, ok := parameters["body"].([]any)
+			if !ok || len(body) == 0 || len(parameters) != 1 {
+				return contracts.InvocationResult{}, fmt.Errorf("Elasticsearch Serverless private network update requires an array")
+			}
+			request.Body = body
+			parameters = nil // Retry logging must not capture private access lists.
+		}
 	case "header":
 		request.Headers = tea.Merge(request.Headers, queryParameters(parameters))
 	default:

@@ -805,7 +805,7 @@ func (h *ExecutionHandler) Handle(ctx context.Context, job execution.Job) error 
 	if err != nil {
 		return err
 	}
-	if attempt.Status == execution.ExecutionSucceeded || attempt.Status == execution.ExecutionCanceled {
+	if attempt.Status == execution.ExecutionSucceeded || attempt.Status == execution.ExecutionPartial || attempt.Status == execution.ExecutionCanceled {
 		return nil
 	}
 	// Exactly one concurrent resource job performs the execution-level
@@ -987,7 +987,8 @@ func (h *ExecutionHandler) Handle(ctx context.Context, job execution.Job) error 
 	}
 	request := contracts.ActionRequest{
 		Asset: plannedAsset, Action: providerAction, Parameters: cloneRequest(step.RequestOptions),
-		IdempotencyKey: resumedProviderIdempotencyKey(attempt, action),
+		IdempotencyKey:   resumedProviderIdempotencyKey(attempt, action),
+		DisconnectAccess: step.DisconnectAccess,
 	}
 	if !verificationOnly {
 		required, err := plan.RequiredDeletions(step)
@@ -1149,6 +1150,19 @@ func (h *ExecutionHandler) Handle(ctx context.Context, job execution.Job) error 
 					RequestID: action.ProviderRequestID,
 					Summary:   cloneRequest(preflight.Evidence),
 				})
+			}
+			for _, ref := range step.DisconnectAccess {
+				app, err := h.planner.repositories.Inventory().GetAsset(ctx, ref.AppAssetID)
+				if err != nil {
+					return err
+				}
+				if !sameESRegion(plannedAsset, app) || app.Identity.NativeType != esServerlessApp ||
+					app.Identity.NativeID != ref.AppID || app.ClosedAt != nil || app.Dirty || h.planner.protectionEvaluator(app).Protected {
+					return h.failAction(ctx, &attempt, aggregate, step, &action, execution.ProviderError{
+						Category: execution.ErrorProtected, Code: "PrivateAccessChanged",
+						Message: "The application changed or is protected. Rescan before removing private access.",
+					})
+				}
 			}
 			action.ProviderError = nil
 			if err := h.updateAction(ctx, &action); err != nil {
@@ -2534,6 +2548,11 @@ func (h *ExecutionHandler) completeDirectReadback(
 			if err := repositories.Graph().CloseAssetTopology(ctx, value.ID, action.UpdatedAt); err != nil {
 				return err
 			}
+			if len(step.DisconnectAccess) > 0 {
+				if err := removeClosedESAccess(ctx, repositories.Inventory(), value, step.DisconnectAccess); err != nil {
+					return err
+				}
+			}
 		}
 		if hasImpacts(aggregate.ImpactItems, step.ID) {
 			if err := closeControllerIntegratedImpactAssets(
@@ -2579,7 +2598,7 @@ func (h *ExecutionHandler) finalizeExecutionLocked(ctx context.Context, attempt 
 	if err != nil {
 		return err
 	}
-	if current.Status == execution.ExecutionSucceeded || current.Status == execution.ExecutionCanceled {
+	if current.Status == execution.ExecutionSucceeded || current.Status == execution.ExecutionPartial || current.Status == execution.ExecutionCanceled {
 		return nil
 	}
 	attempt = current
@@ -2607,7 +2626,11 @@ func (h *ExecutionHandler) finalizeExecutionLocked(ctx context.Context, attempt 
 	for _, action := range actions {
 		byStep[action.CleanupTaskStepID] = action
 	}
-	settled, failed := cleanupStepsSettled(aggregate.Steps, byStep)
+	skipped := make(map[asset.AssetID]bool, len(attempt.SkippedFailedAssetIDs))
+	for _, id := range attempt.SkippedFailedAssetIDs {
+		skipped[id] = true
+	}
+	settled, failed := cleanupStepsSettled(aggregate.Steps, byStep, skipped)
 	if !settled {
 		return nil
 	}
@@ -2616,23 +2639,20 @@ func (h *ExecutionHandler) finalizeExecutionLocked(ctx context.Context, attempt 
 			ctx,
 			&attempt,
 			aggregate,
-			failedCleanupReason(aggregate.Steps, byStep),
+			failedCleanupReason(aggregate.Steps, byStep, skipped),
 		)
 	}
-	for _, step := range aggregate.Steps {
-		action, exists := byStep[string(step.ID)]
-		if !exists || (action.Status != execution.ActionSucceeded && action.Status != execution.ActionSkipped) {
-			return nil
-		}
-	}
-	if attempt.Status == execution.ExecutionSucceeded {
-		return nil
-	}
 	now := h.planner.clock()
-	attempt.Status = execution.ExecutionSucceeded
-	attempt.FailureReason = ""
 	attempt.FinishedAt = &now
-	aggregate.Task.Status = plan.StatusCompleted
+	if len(skipped) > 0 {
+		attempt.Status = execution.ExecutionPartial
+		attempt.FailureReason = failedCleanupReason(aggregate.Steps, byStep, nil)
+		aggregate.Task.Status = plan.StatusPartial
+	} else {
+		attempt.Status = execution.ExecutionSucceeded
+		attempt.FailureReason = ""
+		aggregate.Task.Status = plan.StatusCompleted
+	}
 	return h.planner.repositories.WithTx(ctx, func(repositories persistence.Repositories) error {
 		if err := repositories.Executions().UpdateExecution(ctx, attempt); err != nil {
 			return err
@@ -2651,78 +2671,40 @@ func (h *ExecutionHandler) finalizeExecutionLocked(ctx context.Context, attempt 
 	})
 }
 
+// Previously failed actions still block their dependents. Only a new
+// failure should make this continuation fail or supply its error message.
 func cleanupStepsSettled(
 	steps []plan.CleanupTaskStep,
 	byStep map[string]execution.ActionAttempt,
-) (bool, bool) {
-	stepByID := make(map[plan.StepID]plan.CleanupTaskStep, len(steps))
-	hasFailure := false
+	skipped map[asset.AssetID]bool,
+) (settled, failed bool) {
+	blocked := blockedCleanupSteps(steps, byStep, len(skipped) > 0)
+	settled = true
 	for _, step := range steps {
-		stepByID[step.ID] = step
-		if action, exists := byStep[string(step.ID)]; exists && action.Status == execution.ActionFailed {
-			hasFailure = true
-		}
-	}
-
-	blockedMemo := make(map[plan.StepID]bool, len(steps))
-	visiting := make(map[plan.StepID]bool, len(steps))
-	var blockedByFailure func(plan.StepID) bool
-	blockedByFailure = func(stepID plan.StepID) bool {
-		if blocked, exists := blockedMemo[stepID]; exists {
-			return blocked
-		}
-		if visiting[stepID] {
-			return false
-		}
-		visiting[stepID] = true
-		defer delete(visiting, stepID)
-		step, exists := stepByID[stepID]
-		if !exists {
-			return false
-		}
-		for _, dependencyID := range step.DependsOn {
-			if dependency, exists := byStep[string(dependencyID)]; exists {
-				if dependency.Status == execution.ActionFailed {
-					blockedMemo[stepID] = true
-					return true
-				}
-				continue
+		switch byStep[string(step.ID)].Status {
+		case execution.ActionFailed:
+			if !skipped[step.AssetID] {
+				failed = true
 			}
-			if blockedByFailure(dependencyID) {
-				blockedMemo[stepID] = true
-				return true
+		case execution.ActionSucceeded, execution.ActionSkipped:
+			continue
+		default:
+			if !blocked[step.ID] {
+				settled = false
 			}
 		}
-		blockedMemo[stepID] = false
-		return false
 	}
-
-	for _, step := range steps {
-		if action, exists := byStep[string(step.ID)]; exists {
-			switch action.Status {
-			case execution.ActionSucceeded, execution.ActionSkipped, execution.ActionFailed:
-				continue
-			default:
-				if blockedByFailure(step.ID) {
-					continue
-				}
-				return false, hasFailure
-			}
-		}
-		if !blockedByFailure(step.ID) {
-			return false, hasFailure
-		}
-	}
-	return true, hasFailure
+	return settled, failed
 }
 
 func failedCleanupReason(
 	steps []plan.CleanupTaskStep,
 	byStep map[string]execution.ActionAttempt,
+	skipped map[asset.AssetID]bool,
 ) string {
 	for _, step := range steps {
 		action, exists := byStep[string(step.ID)]
-		if !exists || action.Status != execution.ActionFailed || action.ProviderError == nil {
+		if !exists || action.Status != execution.ActionFailed || skipped[step.AssetID] || action.ProviderError == nil {
 			continue
 		}
 		if reason := strings.TrimSpace(action.ProviderError.Message); reason != "" {

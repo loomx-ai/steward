@@ -168,6 +168,10 @@ func networkScopedProductAPI(
 	parameter := ""
 	value := ""
 	switch nativeType {
+	case ESServerlessEndpointNativeType:
+		if target.Kind == asset.ScanTargetVPC {
+			parameter, value = "vpcId", strings.TrimSpace(target.NativeID)
+		}
 	case vpcNativeType:
 		if target.Kind == asset.ScanTargetVPC {
 			parameter, value = "VpcId", strings.TrimSpace(target.NativeID)
@@ -399,6 +403,9 @@ func inventoryItemsFromProductAPI(
 			if value := valueAtPath(resource, property.Path); value != nil {
 				normalized[field] = value
 			}
+		}
+		if compiled.ResourceKind.NativeType == ESServerlessEndpointNativeType {
+			normalizeESServerlessEndpoint(normalized)
 		}
 		normalized[inventorySourceField] = "product-api"
 		items = append(items, contracts.InventoryItem{

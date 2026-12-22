@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/loomx-ai/steward/internal/core/asset"
+	"github.com/loomx-ai/steward/internal/core/execution"
 	"github.com/loomx-ai/steward/internal/provider/contracts"
 )
 
@@ -31,6 +32,7 @@ type PrivateLinkEndpointAction struct {
 
 type privateLinkEndpointState struct {
 	exists    bool
+	protected bool
 	status    string
 	requestID string
 	data      map[string]any
@@ -71,7 +73,7 @@ func (a *PrivateLinkEndpointAction) Preflight(
 	if err := validateComplexDelete(request, endpointNativeType); err != nil {
 		return contracts.PreflightResult{}, err
 	}
-	endpoint, err := a.readEndpoint(ctx, request.Asset.Identity.NativeID)
+	endpoint, err := a.readForDeletion(ctx, request.Asset.Identity.NativeID)
 	if err != nil {
 		return contracts.PreflightResult{}, err
 	}
@@ -125,7 +127,7 @@ func (a *PrivateLinkEndpointAction) Execute(
 	if err := validateComplexDelete(request, endpointNativeType); err != nil {
 		return contracts.ActionResult{}, err
 	}
-	endpoint, err := a.readEndpoint(ctx, request.Asset.Identity.NativeID)
+	endpoint, err := a.readForDeletion(ctx, request.Asset.Identity.NativeID)
 	if err != nil {
 		return contracts.ActionResult{}, err
 	}
@@ -351,6 +353,20 @@ func (a *PrivateLinkEndpointAction) Readback(
 	return contracts.ReadbackResult{Exists: false, State: privateLinkPhaseAbsent}, nil
 }
 
+// Old cleanup plans may predate the managing service's inventory. Never
+// remove a zone from a protected endpoint. Delegated verification uses the
+// ordinary read path and can still wait for the endpoint to disappear.
+func (a *PrivateLinkEndpointAction) readForDeletion(ctx context.Context, id string) (privateLinkEndpointState, error) {
+	endpoint, err := a.readEndpoint(ctx, id)
+	if err == nil && endpoint.protected {
+		err = &contracts.ProviderCallError{Provider: execution.ProviderError{
+			Category: execution.ErrorProtected, Code: "EndpointProtected", RequestID: endpoint.requestID,
+			Message: "The PrivateLink endpoint is protected. Remove it through the service that manages it.",
+		}}
+	}
+	return endpoint, err
+}
+
 func (a *PrivateLinkEndpointAction) readEndpoint(
 	ctx context.Context,
 	endpointID string,
@@ -383,6 +399,7 @@ func (a *PrivateLinkEndpointAction) readEndpoint(
 	}
 	return privateLinkEndpointState{
 		exists: true, status: strings.TrimSpace(stringValue(resource["EndpointStatus"])),
+		protected: boolValue(resource["ProtectedEnabled"]),
 		requestID: result.RequestID, data: result.Data,
 	}, nil
 }

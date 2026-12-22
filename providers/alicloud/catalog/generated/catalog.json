@@ -4,10 +4,10 @@
   "source": {
     "format": "openapi",
     "uri": "catalog/source/openapi.json",
-    "checksum": "9d9261e4bbd1776795150f696c7060b7e924e78bdaf22ed9e3263d1346271334",
+    "checksum": "8baae7afdd30a5a131eeafcb07d38f29cd4a6ac1ed4e4fe9d0432cf8627ae581",
     "generator": "steward/cataloggen"
   },
-  "content_checksum": "8494f56c06a51646fea357a2ab4af091d96da2fd038a44e2694b9a8c817821bc",
+  "content_checksum": "0b6c6869f18064dcc0bfce4d7d9634102a61d2280e9b36c6b600ee65baad73b9",
   "operations": [
     {
       "id": "AlibabaCloud.ADB.DeleteDBCluster",
@@ -5760,6 +5760,126 @@
         "request_body_type": "json",
         "body_type": "json",
         "parameter_position": "query"
+      }
+    },
+    {
+      "id": "AlibabaCloud.ElasticsearchServerless.DeleteApp",
+      "name": "DeleteApp",
+      "service": "AlibabaCloud",
+      "method": "DELETE",
+      "path": "/es-serverless/instances/{appName}",
+      "destructive": true,
+      "call": {
+        "product": "es-serverless",
+        "version": "2023-06-27",
+        "style": "ROA",
+        "protocol": "HTTPS",
+        "method": "DELETE",
+        "path": "/openapi/es-serverless/instances/{appName}",
+        "endpoint": "es-serverless.{region}.aliyuncs.com",
+        "request_body_type": "json",
+        "body_type": "json",
+        "parameter_position": "query"
+      }
+    },
+    {
+      "id": "AlibabaCloud.ElasticsearchServerless.DeleteEndpoint",
+      "name": "DeleteEndpoint",
+      "service": "AlibabaCloud",
+      "method": "DELETE",
+      "path": "/es-serverless/endpoints/{endpointId}",
+      "destructive": true,
+      "call": {
+        "product": "es-serverless",
+        "version": "2023-06-27",
+        "style": "ROA",
+        "protocol": "HTTPS",
+        "method": "DELETE",
+        "path": "/openapi/es-serverless/endpoints/{endpointId}",
+        "endpoint": "es-serverless.{region}.aliyuncs.com",
+        "request_body_type": "json",
+        "body_type": "json",
+        "parameter_position": "query"
+      }
+    },
+    {
+      "id": "AlibabaCloud.ElasticsearchServerless.GetApp",
+      "name": "GetApp",
+      "service": "AlibabaCloud",
+      "method": "GET",
+      "path": "/es-serverless/instances/{appName}",
+      "destructive": false,
+      "call": {
+        "product": "es-serverless",
+        "version": "2023-06-27",
+        "style": "ROA",
+        "protocol": "HTTPS",
+        "method": "GET",
+        "path": "/openapi/es-serverless/instances/{appName}",
+        "endpoint": "es-serverless.{region}.aliyuncs.com",
+        "request_body_type": "json",
+        "body_type": "json",
+        "parameter_position": "query"
+      }
+    },
+    {
+      "id": "AlibabaCloud.ElasticsearchServerless.ListApps",
+      "name": "ListApps",
+      "service": "AlibabaCloud",
+      "method": "GET",
+      "path": "/es-serverless/instances",
+      "destructive": false,
+      "call": {
+        "product": "es-serverless",
+        "version": "2023-06-27",
+        "style": "ROA",
+        "protocol": "HTTPS",
+        "method": "GET",
+        "path": "/openapi/es-serverless/instances",
+        "endpoint": "es-serverless.{region}.aliyuncs.com",
+        "request_body_type": "json",
+        "body_type": "json",
+        "parameter_position": "query"
+      }
+    },
+    {
+      "id": "AlibabaCloud.ElasticsearchServerless.ListEndpoints",
+      "name": "ListEndpoints",
+      "service": "AlibabaCloud",
+      "method": "GET",
+      "path": "/es-serverless/endpoints",
+      "destructive": false,
+      "call": {
+        "product": "es-serverless",
+        "version": "2023-06-27",
+        "style": "ROA",
+        "protocol": "HTTPS",
+        "method": "GET",
+        "path": "/openapi/es-serverless/endpoints",
+        "endpoint": "es-serverless.{region}.aliyuncs.com",
+        "request_body_type": "json",
+        "body_type": "json",
+        "parameter_position": "query"
+      }
+    },
+    {
+      "id": "AlibabaCloud.ElasticsearchServerless.UpdatePrivateNetwrok",
+      "name": "UpdatePrivateNetwrok",
+      "service": "AlibabaCloud",
+      "method": "PUT",
+      "path": "/es-serverless/instances/{appName}/private-networks",
+      "destructive": true,
+      "call": {
+        "product": "es-serverless",
+        "version": "2023-06-27",
+        "style": "ROA",
+        "protocol": "HTTPS",
+        "method": "PUT",
+        "path": "/openapi/es-serverless/instances/{appName}/private-networks",
+        "endpoint": "es-serverless.{region}.aliyuncs.com",
+        "request_body_type": "json",
+        "body_type": "json",
+        "parameter_position": "body"
       }
     },
     {
@@ -12096,6 +12216,22 @@
       "native_type": "ACS::Elasticsearch::Logstash",
       "class": "data.pipeline",
       "display_name": "Logstash Instance",
+      "scope_kinds": [
+        "region"
+      ]
+    },
+    {
+      "native_type": "ACS::ElasticsearchServerless::App",
+      "class": "database.search",
+      "display_name": "Elasticsearch Serverless Application",
+      "scope_kinds": [
+        "region"
+      ]
+    },
+    {
+      "native_type": "ACS::ElasticsearchServerless::Endpoint",
+      "class": "network.endpoint",
+      "display_name": "Elasticsearch Serverless VPC Endpoint",
       "scope_kinds": [
         "region"
       ]

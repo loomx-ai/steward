@@ -41,7 +41,7 @@ func (s *Service) PauseExecution(ctx context.Context, request PauseExecutionRequ
 
 	var paused execution.ExecutionAttempt
 	err := s.repositories.WithTx(ctx, func(repositories persistence.Repositories) error {
-		aggregate, attempt, err := latestCleanupExecution(ctx, repositories, request.ConnectionID, request.CleanupTaskID)
+		aggregate, attempt, err := latestCleanupExecution(ctx, repositories, request.ConnectionID, request.CleanupTaskID, persistence.ErrNotFound)
 		if err != nil {
 			return err
 		}
@@ -142,7 +142,7 @@ func (s *Service) ResumeExecution(ctx context.Context, request ResumeExecutionRe
 
 	var resumed execution.ExecutionAttempt
 	err := s.repositories.WithTx(ctx, func(repositories persistence.Repositories) error {
-		aggregate, attempt, err := latestCleanupExecution(ctx, repositories, request.ConnectionID, request.CleanupTaskID)
+		aggregate, attempt, err := latestCleanupExecution(ctx, repositories, request.ConnectionID, request.CleanupTaskID, persistence.ErrNotFound)
 		if err != nil {
 			return err
 		}
@@ -215,6 +215,7 @@ func latestCleanupExecution(
 	repositories persistence.Repositories,
 	connectionID asset.ConnectionID,
 	cleanupTaskID plan.CleanupTaskID,
+	noExecutionErr error,
 ) (persistence.CleanupTaskAggregate, execution.ExecutionAttempt, error) {
 	aggregate, err := repositories.CleanupTasks().GetTask(ctx, cleanupTaskID)
 	if err != nil {
@@ -233,7 +234,7 @@ func latestCleanupExecution(
 		return persistence.CleanupTaskAggregate{}, execution.ExecutionAttempt{}, err
 	}
 	if len(page.Items) == 0 {
-		return persistence.CleanupTaskAggregate{}, execution.ExecutionAttempt{}, persistence.ErrNotFound
+		return persistence.CleanupTaskAggregate{}, execution.ExecutionAttempt{}, noExecutionErr
 	}
 	return aggregate, page.Items[len(page.Items)-1], nil
 }

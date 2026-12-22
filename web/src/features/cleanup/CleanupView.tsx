@@ -46,6 +46,7 @@ const taskStatuses = [
   "pausing",
   "paused",
   "completed",
+  "partial",
   "failed",
   "canceled",
 ] as const;

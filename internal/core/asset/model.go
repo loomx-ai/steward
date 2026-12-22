@@ -213,6 +213,16 @@ type Identity struct {
 	ScopeKey     string       `json:"scope_key,omitempty"`
 }
 
+// PrivateEndpointAccess identifies the application and access types that
+// use an endpoint. Access lists are read live and never frozen in a task.
+type PrivateEndpointAccess struct {
+	AppAssetID AssetID  `json:"app_asset_id"`
+	AppID      string   `json:"app_id"`
+	AppName    string   `json:"app_name"`
+	InstanceID string   `json:"instance_id"`
+	Types      []string `json:"types"`
+}
+
 type Asset struct {
 	ID                   AssetID           `json:"id"`
 	Identity             Identity          `json:"identity"`

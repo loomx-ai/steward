@@ -140,6 +140,10 @@ func ExpandSelectors(input SelectionInput) (SelectionResult, error) {
 				if _, member := members[value.ID]; !member {
 					continue
 				}
+				// Private access does not make a regional application part of a VPC.
+				if value.Identity.NativeType == esServerlessApp {
+					continue
+				}
 				boundary := input.Kinds[value.ResourceKindID].Class == "network.vpc"
 				selectorAssets[value.ID] = struct{}{}
 				if boundary && strings.TrimSpace(value.Name) != "" {

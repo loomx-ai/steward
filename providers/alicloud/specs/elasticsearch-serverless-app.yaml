@@ -1,0 +1,72 @@
+schema: steward.io/resource-kind
+kind: ResourceKind
+metadata:
+  provider: alicloud
+  nativeType: ACS::ElasticsearchServerless::App
+  class: database.search
+presentation:
+  consoleLinkTemplate: "https://elasticsearch.console.aliyun.com/serverless/{regionId}/home"
+  displayNames:
+    zh-CN: Elasticsearch Serverless 应用
+    en-US: Elasticsearch Serverless Application
+  fieldDisplayNames:
+    privateLinkEndpointIds:
+      zh-CN: PrivateLink 终端节点 ID
+      en-US: PrivateLink Endpoint IDs
+    privateEndpointAccess:
+      zh-CN: 终端节点私网访问类型
+      en-US: Private Access by Endpoint
+    appType:
+      zh-CN: 应用类型
+      en-US: Application Type
+    instanceId:
+      zh-CN: 实例 ID
+      en-US: Instance ID
+  icon: database
+scope:
+  kind: region
+discovery:
+  source: product-api
+  list:
+    operation: AlibabaCloud.ElasticsearchServerless.ListApps
+    supportedRegions: [cn-beijing, cn-hangzhou, cn-shanghai, cn-shenzhen]
+    itemsPath: result
+    identityPath: appId
+    statePath: status
+    pagination:
+      type: page-number
+      pageParameter: pageNumber
+      pageSizeParameter: pageSize
+      totalPath: totalCount
+      maxPageSize: 10
+  enrich:
+    operation: AlibabaCloud.ElasticsearchServerless.GetApp
+    parameters:
+      appName: resource.normalized.name
+      detailed: true
+    itemsPath: result
+    identityPath: appId
+    maxBatchSize: 1
+fields:
+  name: appName
+  state: status
+  instanceId: instanceId
+  version: version
+  appType: appType
+  createdAt: createTime
+  description: description
+actions:
+  delete:
+    operation: AlibabaCloud.ElasticsearchServerless.DeleteApp
+    parameters:
+      appName: resource.normalized.name
+    idempotency: readback
+    waiter: absent
+    deletionCheckTimeoutSeconds: 600
+    read:
+      operation: AlibabaCloud.ElasticsearchServerless.GetApp
+      parameters:
+        appName: resource.normalized.name
+      itemsPath: result
+      identityPath: appId
+      statePath: status

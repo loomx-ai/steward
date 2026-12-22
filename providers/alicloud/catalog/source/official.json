@@ -45108,6 +45108,317 @@
   },
   {
    "apis": {
+    "DeleteApp": {
+     "deprecated": false,
+     "error_codes": [],
+     "methods": [
+      "delete"
+     ],
+     "operation_type": "delete",
+     "parameters": [
+      {
+       "in": "path",
+       "name": "appName",
+       "required": true,
+       "type": "string"
+      }
+     ],
+     "path": "/openapi/es-serverless/instances/{appName}",
+     "response_paths": [
+      "requestId",
+      "result",
+      "result.instanceId"
+     ],
+     "risk_type": ""
+    },
+    "DeleteEndpoint": {
+     "deprecated": false,
+     "error_codes": [],
+     "methods": [
+      "delete"
+     ],
+     "operation_type": "delete",
+     "parameters": [
+      {
+       "in": "path",
+       "name": "endpointId",
+       "required": true,
+       "type": "string"
+      }
+     ],
+     "path": "/openapi/es-serverless/endpoints/{endpointId}",
+     "response_paths": [
+      "requestId",
+      "result"
+     ],
+     "risk_type": ""
+    },
+    "GetApp": {
+     "deprecated": false,
+     "error_codes": [],
+     "methods": [
+      "get"
+     ],
+     "operation_type": "get",
+     "parameters": [
+      {
+       "in": "path",
+       "name": "appName",
+       "required": true,
+       "type": "string"
+      },
+      {
+       "in": "query",
+       "name": "detailed",
+       "required": false,
+       "type": "boolean"
+      }
+     ],
+     "path": "/openapi/es-serverless/instances/{appName}",
+     "response_paths": [
+      "requestId",
+      "result",
+      "result.appId",
+      "result.appName",
+      "result.appType",
+      "result.chargeType",
+      "result.createTime",
+      "result.description",
+      "result.instanceId",
+      "result.modifiedTime",
+      "result.network",
+      "result.network.domain",
+      "result.network.enabled",
+      "result.network.port",
+      "result.network.type",
+      "result.network.whiteIpGroup",
+      "result.network.whiteIpGroup.groupName",
+      "result.network.whiteIpGroup.ips",
+      "result.ownerId",
+      "result.privateNetwork",
+      "result.privateNetwork.domain",
+      "result.privateNetwork.enabled",
+      "result.privateNetwork.port",
+      "result.privateNetwork.pvlEndpointId",
+      "result.privateNetwork.type",
+      "result.privateNetwork.vpcId",
+      "result.privateNetwork.whiteIpGroup",
+      "result.privateNetwork.whiteIpGroup.groupName",
+      "result.privateNetwork.whiteIpGroup.ips",
+      "result.regionId",
+      "result.scenario",
+      "result.status",
+      "result.tags",
+      "result.tags.key",
+      "result.tags.value",
+      "result.version"
+     ],
+     "risk_type": "none"
+    },
+    "ListApps": {
+     "deprecated": false,
+     "error_codes": [],
+     "methods": [
+      "get"
+     ],
+     "operation_type": "list",
+     "parameters": [
+      {
+       "in": "query",
+       "name": "appName",
+       "required": false,
+       "type": "string"
+      },
+      {
+       "in": "query",
+       "name": "createTime",
+       "required": false,
+       "type": "string"
+      },
+      {
+       "in": "query",
+       "name": "description",
+       "required": false,
+       "type": "string"
+      },
+      {
+       "in": "query",
+       "name": "orderType",
+       "required": false,
+       "type": "string"
+      },
+      {
+       "in": "query",
+       "name": "pageNumber",
+       "required": false,
+       "type": "integer"
+      },
+      {
+       "in": "query",
+       "name": "pageSize",
+       "required": false,
+       "type": "integer"
+      },
+      {
+       "in": "query",
+       "name": "status",
+       "required": false,
+       "type": "string"
+      },
+      {
+       "in": "query",
+       "name": "tags",
+       "required": false,
+       "type": "string"
+      }
+     ],
+     "path": "/openapi/es-serverless/instances",
+     "response_paths": [
+      "requestId",
+      "result",
+      "result.appId",
+      "result.appName",
+      "result.appType",
+      "result.createTime",
+      "result.description",
+      "result.instanceId",
+      "result.modifiedTime",
+      "result.ownerId",
+      "result.regionId",
+      "result.status",
+      "result.tags",
+      "result.tags.key",
+      "result.tags.value",
+      "result.version",
+      "totalCount"
+     ],
+     "risk_type": "none"
+    },
+    "ListEndpoints": {
+     "deprecated": false,
+     "error_codes": [],
+     "methods": [
+      "get"
+     ],
+     "operation_type": "list",
+     "parameters": [
+      {
+       "in": "query",
+       "name": "pageNumber",
+       "required": false,
+       "type": "integer"
+      },
+      {
+       "in": "query",
+       "name": "pageSize",
+       "required": false,
+       "type": "integer"
+      },
+      {
+       "in": "query",
+       "name": "resourceId",
+       "required": false,
+       "type": "string"
+      },
+      {
+       "in": "query",
+       "name": "type",
+       "required": true,
+       "type": "string"
+      },
+      {
+       "in": "query",
+       "name": "vpcId",
+       "required": false,
+       "type": "string"
+      }
+     ],
+     "path": "/openapi/es-serverless/endpoints",
+     "response_paths": [
+      "requestId",
+      "result",
+      "result.connectionStatus",
+      "result.created",
+      "result.domain",
+      "result.endpointId",
+      "result.endpointZones",
+      "result.endpointZones.vSwitchId",
+      "result.endpointZones.zoneId",
+      "result.name",
+      "result.resourceId",
+      "result.securityGroupIds",
+      "result.status",
+      "result.type",
+      "result.updated",
+      "result.vpcId",
+      "totalCount"
+     ],
+     "risk_type": ""
+    },
+    "UpdatePrivateNetwrok": {
+     "deprecated": false,
+     "error_codes": [],
+     "methods": [
+      "put"
+     ],
+     "operation_type": "update",
+     "parameters": [
+      {
+       "in": "path",
+       "name": "appName",
+       "required": true,
+       "type": "string"
+      },
+      {
+       "in": "body",
+       "name": "body",
+       "required": false,
+       "type": "array"
+      }
+     ],
+     "path": "/openapi/es-serverless/instances/{appName}/private-networks",
+     "response_paths": [
+      "requestId",
+      "result",
+      "result.domain",
+      "result.enabled",
+      "result.port",
+      "result.pvlEndpointId",
+      "result.type",
+      "result.vpcId",
+      "result.whiteIpGroup",
+      "result.whiteIpGroup.groupName",
+      "result.whiteIpGroup.ips"
+     ],
+     "risk_type": ""
+    }
+   },
+   "endpoints": [
+    {
+     "endpoint": "es-serverless.cn-beijing.aliyuncs.com",
+     "region": "cn-beijing"
+    },
+    {
+     "endpoint": "es-serverless.cn-hangzhou.aliyuncs.com",
+     "region": "cn-hangzhou"
+    },
+    {
+     "endpoint": "es-serverless.cn-shanghai.aliyuncs.com",
+     "region": "cn-shanghai"
+    },
+    {
+     "endpoint": "es-serverless.cn-shenzhen.aliyuncs.com",
+     "region": "cn-shenzhen"
+    }
+   ],
+   "product": "es-serverless",
+   "source_sha256": "1e39cbaf27fcd4737ca25d36c26e914d6847062d5c0be342a924c54563a996ba",
+   "source_uri": "https://api.aliyun.com/meta/v1/products/es-serverless/versions/2023-06-27/api-docs.json",
+   "style": "ROA",
+   "version": "2023-06-27"
+  },
+  {
+   "apis": {
     "DeleteEventBus": {
      "deprecated": false,
      "error_codes": [

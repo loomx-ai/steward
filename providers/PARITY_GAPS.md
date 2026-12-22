@@ -1,14 +1,10 @@
 # Provider parity implementation gaps
 
-Scope snapshot: 2026-09-26, after the 2026-09-19 Alibaba Cloud expansion grew
-the baseline from 159 to 202 specifications. This is a repository scope audit,
-not cloud feature acceptance. Dated sections below keep the row count that held
-when they were written.
-
-The matrix covers all 202 Alibaba Cloud specifications for GCP, Azure and AWS.
-The repository contains 238 GCP, 522 Azure and 239 AWS specifications; those
-counts do not prove equivalence. All 202 rows remain pending behavioral
-verification.
+The matrix covers all 204 Alibaba Cloud specifications for GCP, Azure and AWS,
+including the Elasticsearch Serverless application and managed VPC endpoint.
+The repository contains 238 GCP, 522 Azure and 239 AWS specifications.
+All 204 rows remain pending behavioral verification. Dated sections below
+keep the row count that held when they were written.
 
 `go test ./providers` runs in CI. It detects invalid YAML, omitted or duplicated
 baseline resources, baseline drift, unresolved implemented-resource references,
@@ -22,7 +18,7 @@ check verifies matrix consistency only. AWS progress and evidence are tracked in
 | Measure | GCP | Azure | AWS |
 | --- | --- | --- | --- |
 | Explicit native specifications | 238 | 522 | 239 |
-| Baseline rows with at least one existing mapped specification | 187/202 | 180/202 | 186/202 |
+| Baseline rows with at least one existing mapped specification | 189/204 | 182/204 | 188/204 |
 | Candidate types still without a specification | 0 | 0 | 0 |
 | Baseline rows affected by missing candidate specifications | 0 | 0 | 0 |
 | Empty mappings deferred as not yet modeled | 0 | 2 | 0 |
@@ -30,7 +26,7 @@ check verifies matrix consistency only. AWS progress and evidence are tracked in
 
 These are registration/mapping measures, not functional completion percentages.
 A row can have both an implemented mapping and an absent candidate. None of the
-202 rows has a closed, requirement-by-requirement behavioral acceptance record.
+204 rows has a closed, requirement-by-requirement behavioral acceptance record.
 
 ## Open mapping backlog
 

@@ -1,0 +1,84 @@
+schema: steward.io/resource-kind
+kind: ResourceKind
+metadata:
+  provider: alicloud
+  nativeType: ACS::ElasticsearchServerless::Endpoint
+  class: network.endpoint
+presentation:
+  consoleLinkTemplate: "https://elasticsearch.console.aliyun.com/serverless/{regionId}/home"
+  displayNames:
+    zh-CN: Elasticsearch Serverless 托管终端节点
+    en-US: Elasticsearch Serverless VPC Endpoint
+  fieldDisplayNames:
+    privateLinkEndpointId:
+      zh-CN: PrivateLink 终端节点 ID
+      en-US: PrivateLink Endpoint ID
+    endpointZones:
+      zh-CN: 终端节点可用区
+      en-US: Endpoint Zones
+    connectionStatus:
+      zh-CN: 连接状态
+      en-US: Connection Status
+    vpcId:
+      zh-CN: 专有网络 ID
+      en-US: VPC ID
+    vSwitchIds:
+      zh-CN: 交换机 ID
+      en-US: vSwitch IDs
+    securityGroupIds:
+      zh-CN: 安全组 ID
+      en-US: Security Group IDs
+  icon: network
+scope:
+  kind: region
+discovery:
+  source: product-api
+  list:
+    operation: AlibabaCloud.ElasticsearchServerless.ListEndpoints
+    supportedRegions: [cn-beijing, cn-hangzhou, cn-shanghai, cn-shenzhen]
+    parameters:
+      type: VPC
+    itemsPath: result
+    identityPath: endpointId
+    statePath: status
+    pagination:
+      type: page-number
+      pageParameter: pageNumber
+      pageSizeParameter: pageSize
+      totalPath: totalCount
+      maxPageSize: 10
+fields:
+  name: name
+  state: status
+  connectionStatus: connectionStatus
+  createdAt: created
+  privateLinkEndpointId: resourceId
+  vpcId: vpcId
+  endpointZones: endpointZones
+  securityGroupIds: securityGroupIds
+relationships:
+  - type: member_of
+    targetType: ACS::VPC::VPC
+    targetIdPath: vpcId
+  - type: uses
+    targetType: ACS::VPC::VSwitch
+    targetIdPath: vSwitchIds
+  - type: uses
+    targetType: ACS::ECS::SecurityGroup
+    targetIdPath: securityGroupIds
+actions:
+  delete:
+    operation: AlibabaCloud.ElasticsearchServerless.DeleteEndpoint
+    parameters:
+      endpointId: resource.nativeId
+    idempotency: readback
+    waiter: absent
+    deletionCheckTimeoutSeconds: 300
+    read:
+      operation: AlibabaCloud.ElasticsearchServerless.ListEndpoints
+      parameters:
+        type: VPC
+        resourceId: resource.normalized.privateLinkEndpointId
+      itemsPath: result
+      identityPath: endpointId
+      statePath: status

@@ -633,6 +633,13 @@ export interface ExecutionConfirmation {
   acknowledged?: boolean;
 }
 
+export interface SkipFailedPreview {
+  version: string;
+  failed_asset_ids: string[];
+  resumable_asset_ids: string[];
+  blocked_asset_ids: string[];
+}
+
 export interface ExecutionAttempt {
   id: string;
   connection_id: string;
@@ -643,6 +650,7 @@ export interface ExecutionAttempt {
   idempotency_key: string;
   continue_idempotency_key?: string;
   continue_count?: number;
+  skipped_failed_asset_ids?: string[];
   failure_reason?: string;
   created_at: string;
   updated_at?: string;

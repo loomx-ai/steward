@@ -33,9 +33,23 @@ const alicloudSpecs = readdirSync(
 
 describe("cloudConsoleURL", () => {
   it("preserves Azure ARM path segments while escaping resource names", () => {
-    expect(cloudConsoleURL({ provider: "azure", nativeType: "Microsoft.Network/virtualNetworks", nativeId: "/subscriptions/sub/resourceGroups/team group/providers/Microsoft.Network/virtualNetworks/vnet" }))
-      .toBe("https://portal.azure.com/#resource/subscriptions/sub/resourceGroups/team%20group/providers/Microsoft.Network/virtualNetworks/vnet/overview");
-    expect(cloudConsoleURL({ provider: "azure", nativeType: "Microsoft.Network/virtualNetworks", nativeId: "https://untrusted.example/resource" })).toBeUndefined();
+    expect(
+      cloudConsoleURL({
+        provider: "azure",
+        nativeType: "Microsoft.Network/virtualNetworks",
+        nativeId:
+          "/subscriptions/sub/resourceGroups/team group/providers/Microsoft.Network/virtualNetworks/vnet",
+      }),
+    ).toBe(
+      "https://portal.azure.com/#resource/subscriptions/sub/resourceGroups/team%20group/providers/Microsoft.Network/virtualNetworks/vnet/overview",
+    );
+    expect(
+      cloudConsoleURL({
+        provider: "azure",
+        nativeType: "Microsoft.Network/virtualNetworks",
+        nativeId: "https://untrusted.example/resource",
+      }),
+    ).toBeUndefined();
   });
 
   it("expands provider-spec templates for Alibaba Cloud detail routes", () => {
@@ -794,7 +808,7 @@ describe("cloudConsoleURL", () => {
       return spec.nativeType && spec.template && url ? [] : [spec.name];
     });
 
-    expect(alicloudSpecs).toHaveLength(202);
+    expect(alicloudSpecs).toHaveLength(204);
     expect(invalid).toEqual([]);
   });
 
@@ -824,6 +838,11 @@ describe("cloudConsoleURL", () => {
     expect(templates.get("ACS::Elasticsearch::Instance")).toBe(
       "https://elasticsearch.console.aliyun.com/{regionId}/instances/{nativeId}/base",
     );
+    for (const type of ["App", "Endpoint"]) {
+      expect(templates.get(`ACS::ElasticsearchServerless::${type}`)).toBe(
+        "https://elasticsearch.console.aliyun.com/serverless/{regionId}/home",
+      );
+    }
     expect(templates.get("ACS::Elasticsearch::Logstash")).toBe(
       "https://elasticsearch.console.aliyun.com/{regionId}/logstashes/{nativeId}/base",
     );

@@ -40,6 +40,52 @@ func solveCleanupPlan(input plan.Input) (plan.Result, error) {
 	if err != nil {
 		return result, err
 	}
+	planESDisconnects(input, &result)
+	return result, nil
+}
+
+// Reviewed snapshots identify the shared configurations a step reserves.
+type mutationScopes struct {
+	routers map[asset.AssetID]string
+	apps    map[asset.AssetID]bool
+}
+
+func taskMutationScopes(task persistence.CleanupTaskAggregate) (*mutationScopes, error) {
+	result := &mutationScopes{routers: map[asset.AssetID]string{}, apps: map[asset.AssetID]bool{}}
+	for _, step := range task.Steps {
+		if step.Action != "delete" {
+			continue
+		}
+		raw, exists := step.Evidence[plan.EvidencePlannedAsset]
+		if !exists {
+			return nil, fmt.Errorf("reviewed cleanup asset snapshot is missing")
+		}
+		encoded, err := json.Marshal(raw)
+		if err != nil {
+			return nil, err
+		}
+		var value asset.Asset
+		if err := json.Unmarshal(encoded, &value); err != nil {
+			return nil, err
+		}
+		if value.ID == "" || value.ID != step.AssetID {
+			return nil, fmt.Errorf("reviewed cleanup asset identity is missing or changed")
+		}
+		scope, err := routerScope(value.Identity)
+		if err != nil {
+			return nil, err
+		}
+		if scope != "" && value.Identity.ConnectionID != task.Task.ConnectionID {
+			return nil, fmt.Errorf("reviewed Router mutation identity changed")
+		}
+		result.routers[step.AssetID] = scope
+		if value.Identity.NativeType == esServerlessApp {
+			result.apps[step.AssetID] = true
+		}
+		for _, ref := range step.DisconnectAccess {
+			result.apps[ref.AppAssetID] = true
+		}
+	}
 	return result, nil
 }
 
@@ -51,17 +97,17 @@ func (s *Service) guardSharedConfiguration(ctx context.Context, repositories per
 }
 
 func guardSharedConfiguration(ctx context.Context, repositories persistence.Repositories, aggregate persistence.CleanupTaskAggregate, registry ProviderActionRegistry, continuing execution.ExecutionID) error {
-	selected, err := taskRouterScopes(aggregate)
+	selected, err := taskMutationScopes(aggregate)
 	if err != nil {
 		return err
 	}
 	scopes := map[string]bool{}
-	for _, scope := range selected {
+	for _, scope := range selected.routers {
 		if scope != "" {
 			scopes[scope] = true
 		}
 	}
-	if len(scopes) == 0 {
+	if len(scopes) == 0 && len(selected.apps) == 0 {
 		return nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
@@ -77,6 +123,10 @@ func guardSharedConfiguration(ctx context.Context, repositories persistence.Repo
 			if attempt.ID == continuing && attempt.CleanupTaskID == string(aggregate.Task.ID) || attempt.Status == execution.ExecutionSucceeded {
 				continue
 			}
+			active := attempt.Status != execution.ExecutionFailed && attempt.Status != execution.ExecutionPartial && attempt.Status != execution.ExecutionCanceled
+			if !active && len(scopes) == 0 {
+				continue
+			}
 			other, read := tasks[attempt.CleanupTaskID]
 			if !read {
 				other, err = repositories.CleanupTasks().GetTask(ctx, plan.CleanupTaskID(attempt.CleanupTaskID))
@@ -85,13 +135,20 @@ func guardSharedConfiguration(ctx context.Context, repositories persistence.Repo
 				}
 				tasks[attempt.CleanupTaskID] = other
 			}
-			otherScopes, err := taskRouterScopes(other)
+			otherScopes, err := taskMutationScopes(other)
 			if err != nil {
 				return fmt.Errorf("%w: cannot identify previous shared provider updates: %w", persistence.ErrConflict, err)
 			}
+			if active {
+				for id := range otherScopes.apps {
+					if selected.apps[id] {
+						return fmt.Errorf("%w: another cleanup execution is updating the same Elasticsearch Serverless application", persistence.ErrConflict)
+					}
+				}
+			}
 			var state *sharedExecutionState
 			for _, step := range other.Steps {
-				scope := otherScopes[step.AssetID]
+				scope := otherScopes.routers[step.AssetID]
 				if !scopes[scope] {
 					continue
 				}
@@ -159,7 +216,7 @@ func settleSharedConfiguration(ctx context.Context, repositories persistence.Rep
 	if selected != nil && selected.Status == execution.ActionSucceeded {
 		return true, nil
 	}
-	if attempt.Status != execution.ExecutionFailed && attempt.Status != execution.ExecutionCanceled {
+	if attempt.Status != execution.ExecutionFailed && attempt.Status != execution.ExecutionPartial && attempt.Status != execution.ExecutionCanceled {
 		return false, nil
 	}
 	if !state.jobsRead {

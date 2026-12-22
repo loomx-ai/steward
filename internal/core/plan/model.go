@@ -46,6 +46,7 @@ const (
 	StatusPausing     Status = "pausing"
 	StatusPaused      Status = "paused"
 	StatusCompleted   Status = "completed"
+	StatusPartial     Status = "partial"
 	StatusFailed      Status = "failed"
 	StatusCanceled    Status = "canceled"
 )
@@ -135,6 +136,7 @@ const (
 	WarningNotActionableSkipped          WarningCode = "not_actionable"
 	WarningScanCoverageIncomplete        WarningCode = "scan_coverage_incomplete"
 	WarningPublicImageMadePrivate        WarningCode = "pre_delete_image_visibility_change"
+	WarningPrivateEndpointDisconnect     WarningCode = "private_endpoint_disconnect"
 	WarningScalingGroupForceDelete       WarningCode = "scaling_group_force_delete"
 	WarningArcMachineRegistrationRemoval WarningCode = "arc_machine_registration_removal"
 	WarningArcExtensionRemoval           WarningCode = "arc_extension_removal"
@@ -240,14 +242,15 @@ type CleanupTask struct {
 }
 
 type CleanupTaskStep struct {
-	ID             StepID         `json:"id"`
-	CleanupTaskID  CleanupTaskID  `json:"cleanup_task_id"`
-	AssetID        asset.AssetID  `json:"asset_id"`
-	Kind           StepKind       `json:"kind"`
-	Action         string         `json:"action"`
-	RequestOptions map[string]any `json:"request_options"`
-	DependsOn      []StepID       `json:"depends_on"`
-	Evidence       map[string]any `json:"evidence"`
+	ID               StepID                        `json:"id"`
+	CleanupTaskID    CleanupTaskID                 `json:"cleanup_task_id"`
+	AssetID          asset.AssetID                 `json:"asset_id"`
+	Kind             StepKind                      `json:"kind"`
+	Action           string                        `json:"action"`
+	RequestOptions   map[string]any                `json:"request_options"`
+	DependsOn        []StepID                      `json:"depends_on"`
+	Evidence         map[string]any                `json:"evidence"`
+	DisconnectAccess []asset.PrivateEndpointAccess `json:"disconnect_access,omitempty"`
 }
 
 type ImpactItem struct {

@@ -24,6 +24,7 @@ import {
   listProviderCatalog,
   listScans,
   mapBatches,
+  previewSkipFailed,
   startOAuthFlow,
 } from "./client";
 
@@ -115,6 +116,40 @@ it("posts a failed cleanup continuation with an idempotency key", async () => {
   expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({
     method: "POST",
     body: JSON.stringify({ idempotency_key: "continue-key", concurrency: 20 }),
+  });
+});
+
+it("binds skip-failed requests to the reviewed scope without posting a client-selected asset list", async () => {
+  const preview = {
+    version: "review-version",
+    failed_asset_ids: ["failed"],
+    resumable_asset_ids: ["independent"],
+    blocked_asset_ids: ["dependent"],
+  };
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(preview))
+    .mockResolvedValueOnce(
+      Response.json({ status: "running" }, { status: 202 }),
+    );
+  vi.stubGlobal("fetch", fetchMock);
+  const reviewed = await previewSkipFailed("connection-a", "cleanup/a");
+  expect(reviewed).toEqual(preview);
+  expect(fetchMock.mock.calls[0]?.[0]).toBe(
+    "/api/cleanup/cleanup%2Fa/continue-preview?connection_id=connection-a",
+  );
+  await continueCleanupExecution(
+    "connection-a",
+    "cleanup/a",
+    "skip-key",
+    17,
+    reviewed,
+  );
+  expect(JSON.parse(fetchMock.mock.calls[1]?.[1].body)).toEqual({
+    idempotency_key: "skip-key",
+    concurrency: 17,
+    skip_failed: true,
+    preview_version: "review-version",
   });
 });
 
