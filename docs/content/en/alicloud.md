@@ -70,7 +70,7 @@ For the complete workflow, follow [Your first inventory](./tutorials/first-inven
 
 ## Resource coverage
 
-Steward identifies 205 Alibaba Cloud resource types, 179 of which have a native cleanup action. Other types that Resource Center returns appear as read-only inventory. Every service API call is pinned to the official metadata published at api.aliyun.com, and each list and read response path is checked against the official response schema and example. Coverage is still growing and does not yet include every Alibaba Cloud product.
+Steward identifies 206 Alibaba Cloud resource types, 180 of which have a native cleanup action. Other types that Resource Center returns appear as read-only inventory. Every service API call is pinned to the official metadata published at api.aliyun.com, and each list and read response path is checked against the official response schema and example. Coverage is still growing and does not yet include every Alibaba Cloud product.
 
 Common types:
 
@@ -124,6 +124,7 @@ ECS instances, ACK clusters, Auto Scaling groups, ALB, NLB, and CLB instances, E
 | SAE | Applications are deleted before their namespace; each region's default namespace is kept. Application deletion is asynchronous; Steward waits up to 10 minutes to confirm it. |
 | Cloud Config | Rules and compliance packs are inventoried in `cn-shanghai` and `ap-southeast-1`. Deleting a compliance pack also deletes the rules it created, which the task confirms afterward; those rules cannot be deleted on their own. Aggregators are inventoried only. |
 | Elastic Desktop Service | Only pay-as-you-go desktops outside desktop pools are cleaned up; subscription desktops are released when they expire. An office network is deleted only after all its desktops are released. System policies are kept. |
+| Wuying Internet Premium Bandwidth | Regional scans require `ecd:DescribeNetworkPackages`. Cleanup supports pay-as-you-go packages billed by bandwidth or traffic. If an office network is bound, review shows that unbinding disables internet access for its cloud computers and clears bandwidth limits. Cleanup unbinds the network and confirms the result before requesting deletion, using `ecd:DissociateNetworkPackage` and `ecd:DeleteNetworkPackages`. Use Alibaba Cloud to unsubscribe from subscription packages. |
 | EventBridge | Event rules are deleted before their event bus. |
 | RabbitMQ | Only pay-as-you-go instances are deleted; subscription instances are released when they expire. |
 | EMR clusters | Only pay-as-you-go clusters are cleaned up. Release protection is turned off first. The cluster counts as deleted once it reports `TERMINATED`; Steward waits up to 10 minutes. |

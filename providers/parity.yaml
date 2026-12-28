@@ -697,6 +697,22 @@ resources:
   status: pending_verification
   notes: Only pay-as-you-go desktops outside desktop pools are inventoried for cleanup; pooled desktops
     are managed by their pool.
+- alicloud: ACS::ECD::NetworkPackage
+  spec: providers/alicloud/specs/ecd-network-package.yaml
+  class: network.bandwidth_package
+  baseline:
+    inventory_source: product-api
+    scope: region
+    actions:
+    - delete
+  gcp:
+    notes: No equivalent standalone internet bandwidth package for virtual desktops is modeled.
+  azure:
+    notes: No equivalent standalone internet bandwidth package for virtual desktops is modeled.
+  aws:
+    notes: No equivalent standalone internet bandwidth package for virtual desktops is modeled.
+  status: pending_verification
+  notes: Pay-as-you-go packages can be deleted after dissociating their reviewed office network. Subscription packages require unsubscription.
 - alicloud: ACS::ECD::OfficeSite
   spec: providers/alicloud/specs/ecd-office-site.yaml
   class: network.virtual_desktop_network

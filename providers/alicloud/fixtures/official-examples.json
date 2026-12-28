@@ -12757,6 +12757,7 @@
      "DataDiskSize": "80",
      "DesktopDurationList": [
       {
+       "DisableRemainingNotify": true,
        "OrderInstanceId": "ord-9c3d2e****",
        "PackageCreationTime": "2024-01-15T08:00Z",
        "PackageExpiredTime": "2024-07-15T08:00Z",
@@ -12849,6 +12850,8 @@
      ],
      "Progress": "100%",
      "ProtocolType": "ASP",
+     "ReservePoolId": "rp-xxx",
+     "ReservePoolName": "reserve-pool",
      "ResourceGroups": [
       {
        "Id": "rg-4hsvzbbmqdzu3s****",
@@ -12869,6 +12872,7 @@
      "StandardStartTime": "2025-01-27T02:20:10Z",
      "StartTime": "2020-11-06T08:31Z",
      "SubnetId": "vsw-dgea1*****",
+     "SubnetName": "VswName",
      "SupportHibernation": true,
      "SystemDiskCategory": "cloud_auto",
      "SystemDiskSize": 0,
@@ -12880,6 +12884,7 @@
      ],
      "VolumeEncryptionEnabled": false,
      "VolumeEncryptionKey": "08c33a6f-4e0a-4a1b-a3fa-7ddfa1d4****",
+     "ZoneId": "cn-hangzhou-i",
      "ZoneType": "AvailabilityZone"
     }
    ],
@@ -12888,6 +12893,37 @@
    "PageSize": 10,
    "RequestId": "484256DA-D816-44D2-9D86-B6EE4D5BA78C",
    "TotalCount": 1
+  },
+  "ecd@2020-09-30#DescribeNetworkPackages": {
+   "NetworkPackages": [
+    {
+     "Bandwidth": 10,
+     "BusinessStatus": "Normal",
+     "CreateTime": "2021-05-10T02:35:26Z",
+     "EipAddresses": [
+      "120.2.XX.XX"
+     ],
+     "ExpiredTime": "2099-12-31T15:59:59Z",
+     "InternetChargeType": "PayByTraffic",
+     "NetworkPackageId": "np-amtp8e8q1o9e4****",
+     "NetworkPackageStatus": "InUse",
+     "OfficeSiteId": "cn-hangzhou+dir-363353****",
+     "OfficeSiteName": "default",
+     "OfficeSiteVpcType": "basic",
+     "PayType": "PostPaid",
+     "ReservationActiveTime": "2021-07-10T00:00:00Z",
+     "ReservationBandwidth": 20,
+     "ReservationInternetChargeType": "PayByBandwidth",
+     "Tags": [
+      {
+       "Key": "TestKey",
+       "Value": "TestValue"
+      }
+     ]
+    }
+   ],
+   "NextToken": "caeba0bbb2be03f84eb48b699f0a4883",
+   "RequestId": "473469C7-AA6F-4DC5-B3DB-A3DC0DE3C83E"
   },
   "ecd@2020-09-30#DescribeOfficeSites": {
    "NextToken": "caeba0bbb2be03f84eb48b699f0a4883",
@@ -12986,6 +13022,8 @@
      "TotalEdsCountForGroup": 0,
      "TotalResourceAmount": 1,
      "TrustPassword": "To be hidden.",
+     "UpmDomainId": "dom-abc****",
+     "UpmStatus": "BUND",
      "VSwitchIds": [
       "vsw-bp19ocz3erfx15uon****"
      ],
@@ -13006,6 +13044,15 @@
      "AdminKeyboardOnFullScreen": "off",
      "AdminKeyboardOnWindows": "off",
      "AppContentProtection": "off",
+     "AppScreenshotBuckets": [
+      {
+       "BucketName": "my-bucket",
+       "BucketRegionId": "cn-hangzhou"
+      }
+     ],
+     "AppScreenshotNoticeColor": "#000000",
+     "AppScreenshotNoticeEn": "Screen recording and screenshots on the cloud desktop are prohibited. Your actions and content will be reported to the administrator and audited in real time.",
+     "AppScreenshotNoticeZh": "禁止对云电脑进行截屏、录屏。您的截屏/录屏动作及截屏/录屏的内容已实时上报管理员并纳入审计，违规行为将按公司相关规定予以处罚。",
      "AuthorizeAccessPolicyRules": [
       {
        "CidrIp": "47.100.XX.XX/16",
@@ -13024,6 +13071,7 @@
       }
      ],
      "AutoReconnect": "off",
+     "AutoSaveAppScreenshot": "off",
      "CameraRedirect": "on",
      "ClientControlMenu": "on",
      "ClientCreateSnapshot": "off",
@@ -13095,6 +13143,7 @@
      "FileTransferSizeLimit": "off",
      "FileTransferSpeed": "default",
      "FileTransferSpeedLocation": "client",
+     "FolderSync": "off",
      "GpuAcceleration": "off",
      "HoverConfigMsg": "off",
      "HoverHibernate": "off",
@@ -13107,6 +13156,7 @@
      "KeyboardControl": "off",
      "LocalDrive": "readwrite",
      "MaxReconnectTime": 120,
+     "McpService": "on",
      "MemoryDownGradeDuration": 30,
      "MemoryOverload": "off",
      "MemoryProcessors": [
@@ -13116,6 +13166,7 @@
      "MemoryRateLimit": 70,
      "MemorySampleDuration": 30,
      "MemorySingleRateLimit": 30,
+     "MindCenterConfig": "{\\\"items\\\":[\\\"English\\\",1],\\\"enabled\\\":true}",
      "MobileRestart": "off",
      "MobileSafeMenu": "off",
      "MobileShutdown": "off",

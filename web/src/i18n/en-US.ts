@@ -1110,6 +1110,8 @@ const enUS = {
     "This public custom image will be changed to private before deletion.",
   "error.private_endpoint_disconnect":
     "Keep application {app_name} and disconnect its private {access} access through endpoint {endpoint_id}.",
+  "error.ecd_network_package_dissociation":
+    "Deleting this bandwidth package first unbinds office network {office_site_id}, which disables internet access for its cloud computers and clears the package's bandwidth limits.",
   "error.scaling_group_force_delete":
     "This scaling group contains {instance_count} instance(s). They will be released by force deletion.",
   "error.arc_shared_license_removal":

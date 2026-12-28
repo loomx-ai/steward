@@ -1,0 +1,72 @@
+schema: steward.io/resource-kind
+kind: ResourceKind
+metadata:
+  provider: alicloud
+  nativeType: ACS::ECD::NetworkPackage
+  class: network.bandwidth_package
+presentation:
+  consoleLinkTemplate: "https://eds.console.aliyun.com/"
+  displayNames:
+    zh-CN: 无影公网精品带宽
+    en-US: Wuying Internet Premium Bandwidth
+  fieldDisplayNames:
+    bandwidth:
+      zh-CN: 带宽（Mbps）
+      en-US: Bandwidth (Mbps)
+    eipAddresses:
+      zh-CN: 公网出口 IP
+      en-US: Public egress IPs
+    officeSiteId:
+      zh-CN: 办公网络 ID
+      en-US: Office network ID
+    officeSiteName:
+      zh-CN: 办公网络名称
+      en-US: Office network name
+scope:
+  kind: region
+discovery:
+  source: product-api
+  list:
+    operation: AlibabaCloud.ECD.DescribeNetworkPackages
+    parameters:
+      RegionId: scope.location
+    itemsPath: NetworkPackages
+    identityPath: NetworkPackageId
+    statePath: NetworkPackageStatus
+    pagination:
+      type: token
+      tokenParameter: NextToken
+      tokenPath: NextToken
+      pageSizeParameter: MaxResults
+      maxPageSize: 100
+fields:
+  state: NetworkPackageStatus
+  createdAt: CreateTime
+  chargeType: PayType
+  internetChargeType: InternetChargeType
+  bandwidth: Bandwidth
+  eipAddresses: EipAddresses
+  officeSiteId: OfficeSiteId
+  officeSiteName: OfficeSiteName
+relationships:
+  - type: connected_to
+    targetType: ACS::ECD::OfficeSite
+    targetIdPath: officeSiteId
+actions:
+  delete:
+    operation: AlibabaCloud.ECD.DeleteNetworkPackages
+    parameters:
+      RegionId: scope.location
+      NetworkPackageId.1: resource.nativeId
+    idempotency: readback
+    waiter: terminal
+    terminalStates: [Released]
+    deletionCheckTimeoutSeconds: 600
+    read:
+      operation: AlibabaCloud.ECD.DescribeNetworkPackages
+      parameters:
+        RegionId: scope.location
+        NetworkPackageId.1: resource.nativeId
+      itemsPath: NetworkPackages
+      identityPath: NetworkPackageId
+      statePath: NetworkPackageStatus

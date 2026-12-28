@@ -218,6 +218,13 @@ func (h *ResourceAction) Preflight(ctx context.Context, request contracts.Action
 		evidence["pre_delete_action"] = "make_private"
 		evidence["image_visibility"] = "public"
 	}
+	if h.nativeType == ECDNetworkPackageNativeType && !strings.EqualFold(readback.State, "Releasing") {
+		evidence["office_site_id"] = ecdOfficeSiteID(resource)
+		evidence["pay_type"] = resource["PayType"]
+		if reason := ecdNetworkPackageCleanupBlockReason(request.Asset, resource); reason != "" {
+			return contracts.PreflightResult{Reason: reason, Evidence: evidence}, nil
+		}
+	}
 	return contracts.PreflightResult{
 		Allowed:  true,
 		Evidence: evidence,
@@ -230,6 +237,12 @@ func (h *ResourceAction) Execute(ctx context.Context, request contracts.ActionRe
 	}
 	if err := h.unsupportedCleanupError(request.Asset); err != nil {
 		return contracts.ActionResult{}, err
+	}
+	if h.nativeType == ECDNetworkPackageNativeType {
+		if _, err := h.actionParameters(request); err != nil {
+			return contracts.ActionResult{}, err
+		}
+		return h.advanceECDNetworkPackageDeletion(ctx, request, false)
 	}
 	if h.nativeType == KMSKeyNativeType {
 		if err := h.verifyKMSKeyCreator(ctx, request); err != nil {
@@ -3223,6 +3236,12 @@ func (h *ResourceAction) rosStackGroupOperationResults(
 }
 
 func (h *ResourceAction) Wait(ctx context.Context, request contracts.ActionRequest, result contracts.ActionResult) (contracts.WaitResult, error) {
+	if h.nativeType == ECDNetworkPackageNativeType && stringValue(result.Data["phase"]) == ecdNetworkPackageDissociatePhase {
+		if err := h.validate(request); err != nil {
+			return contracts.WaitResult{}, err
+		}
+		return h.waitECDNetworkPackageDissociation(ctx, request, result)
+	}
 	if h.nativeType == KMSKeyNativeType {
 		return contracts.WaitResult{
 			Done: true, State: KMSDeletionScheduledState,

@@ -1832,15 +1832,29 @@ func appendSelectionBlockers(values []plan.Blocker, input plan.Input, solved pla
 
 func appendSelectionWarnings(values []plan.Warning, input plan.Input, solved plan.Result) []plan.Warning {
 	result := append([]plan.Warning(nil), values...)
-	plannedAssets := make(map[asset.AssetID]struct{}, len(solved.Steps))
+	plannedActions := make(map[asset.AssetID]string, len(solved.Steps))
 	for _, step := range solved.Steps {
-		plannedAssets[step.AssetID] = struct{}{}
+		plannedActions[step.AssetID] = step.Action
 	}
 	for _, value := range input.Assets {
-		if _, planned := plannedAssets[value.ID]; !planned {
+		action, planned := plannedActions[value.ID]
+		if !planned {
 			continue
 		}
 		switch value.Identity.NativeType {
+		case "ACS::ECD::NetworkPackage":
+			officeSite := normalizedAssetString(value.Normalized, "officeSiteId")
+			if value.Identity.Provider != asset.ProviderAliCloud || action != "delete" || officeSite == "" ||
+				!strings.EqualFold(normalizedAssetString(value.Normalized, "chargeType"), "PostPaid") ||
+				selectionWarningExists(result, plan.WarningECDNetworkPackageDissociation, value.ID) {
+				continue
+			}
+			result = append(result, plan.Warning{
+				Code:     plan.WarningECDNetworkPackageDissociation,
+				AssetID:  value.ID,
+				Message:  fmt.Sprintf("Deleting this bandwidth package first unbinds office network %s, which disables internet access for its cloud computers and clears the package's bandwidth limits.", officeSite),
+				Evidence: map[string]any{"office_site_id": officeSite},
+			})
 		case "Microsoft.DataProtection/backupVaults":
 			if value.Identity.Provider == asset.ProviderAzure {
 				result = append(result, plan.Warning{Code: plan.WarningDataProtectionVaultDelete, AssetID: value.ID, Message: "Deleting this backup vault removes the active vault after its active backup instances and policies have been removed. Azure may retain the vault and backup data under soft-delete rules, with recovery options and possible charges. Completion does not mean permanent purge. Source workloads and external Resource Guard resources are retained; security settings are not disabled.", Evidence: map[string]any{"operation": "delete", "native_type": value.Identity.NativeType}})

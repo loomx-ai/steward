@@ -1697,6 +1697,50 @@ func TestRuntimeScansACKThroughRegionalProductAPI(t *testing.T) {
 	}
 }
 
+func TestRuntimeScansECDNetworkPackagesThroughRegionalProductAPI(t *testing.T) {
+	t.Parallel()
+
+	source := &credentialSource{wantConnection: "connection-a", value: contracts.Credential{
+		Type:   asset.CredentialAliCloudAccessKey,
+		Values: map[string]string{"access_key_id": "id", "access_key_secret": "secret"},
+	}}
+	factory := &runtimeFactory{invokeResult: contracts.InvocationResult{Data: map[string]any{
+		"NextToken": "second-page",
+		"NetworkPackages": []any{map[string]any{
+			"NetworkPackageId": "np-a", "NetworkPackageStatus": "InUse", "PayType": "PostPaid",
+			"Bandwidth": 2, "EipAddresses": []any{"192.0.2.1"}, "InternetChargeType": "PayByBandwidth",
+			"OfficeSiteId": "cn-hangzhou+dir-a", "Tags": []any{map[string]any{"Key": "env", "Value": "test"}},
+		}},
+	}}}
+	runtime, err := newRuntime(source, factory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kind := runtime.resourceKindByNativeType[ECDNetworkPackageNativeType]
+	request := contracts.InventoryRequest{
+		ConnectionID: "connection-a", Scope: asset.Scope{Kind: asset.ScopeRegion, NativeID: "cn-hangzhou"},
+		ResourceKind: &kind, Limit: 250,
+	}
+	batch, err := runtime.List(context.Background(), request)
+	if err != nil || batch.Complete || batch.NextCursor != "second-page" || len(batch.Items) != 1 {
+		t.Fatalf("first page=%+v err=%v", batch, err)
+	}
+	item := batch.Items[0]
+	if item.NativeID != "np-a" || item.State != "InUse" || item.Tags["env"] != "test" ||
+		item.Normalized["officeSiteId"] != "cn-hangzhou+dir-a" || item.Normalized["bandwidth"] != 2 ||
+		item.Normalized["chargeType"] != "PostPaid" || item.Normalized["internetChargeType"] != "PayByBandwidth" {
+		t.Fatalf("inventory item=%+v", item)
+	}
+	request.Cursor = batch.NextCursor
+	factory.invokeResult.Data = map[string]any{"NetworkPackages": []any{}}
+	batch, err = runtime.List(context.Background(), request)
+	call := factory.invocation
+	if err != nil || !batch.Complete || len(batch.Items) != 0 || call.Operation != "AlibabaCloud.ECD.DescribeNetworkPackages" ||
+		call.Parameters["RegionId"] != "cn-hangzhou" || call.Parameters["NextToken"] != "second-page" || call.Parameters["MaxResults"] != 100 {
+		t.Fatalf("second page=%+v call=%+v err=%v", batch, call, err)
+	}
+}
+
 func TestRuntimeSkipsACKInUnsupportedRegion(t *testing.T) {
 	t.Parallel()
 
@@ -1937,7 +1981,7 @@ func TestRuntimeExposesInstanceAndModeledSubresourceKindsWithCatalogIcons(t *tes
 		t.Fatal("Alibaba Cloud runtime does not expose resource kind metadata")
 	}
 	kinds, revision := runtime.ResourceKinds()
-	if len(kinds) != 204 || revision == "" {
+	if len(kinds) != 205 || revision == "" {
 		t.Fatalf("resource kinds = %d revision = %q", len(kinds), revision)
 	}
 
@@ -2034,7 +2078,7 @@ func TestRuntimeSpecCoverageMatchesActionableResourceKinds(t *testing.T) {
 			)
 		}
 	}
-	if len(runtime.bundle.Specs) != 204 || productAPISpecs != 190 || actionableSpecs != 179 {
+	if len(runtime.bundle.Specs) != 205 || productAPISpecs != 191 || actionableSpecs != 180 {
 		t.Fatalf(
 			"specs=%d product-api=%d actionable=%d",
 			len(runtime.bundle.Specs),

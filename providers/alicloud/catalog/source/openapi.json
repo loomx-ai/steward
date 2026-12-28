@@ -4114,6 +4114,27 @@
         "x-operation-call": {"product":"ecd","version":"2020-09-30","style":"RPC","protocol":"HTTPS","method":"POST","path":"/","endpoint":"ecd.{region}.aliyuncs.com","request_body_type":"formData","body_type":"json","parameter_position":"query"}
       }
     },
+    "/ecd/network-packages": {
+      "get": {
+        "operationId": "ECD.DescribeNetworkPackages",
+        "x-operation-name": "DescribeNetworkPackages",
+        "x-operation-call": {"product":"ecd","version":"2020-09-30","style":"RPC","protocol":"HTTPS","method":"POST","path":"/","endpoint":"ecd.{region}.aliyuncs.com","request_body_type":"formData","body_type":"json","parameter_position":"query"}
+      }
+    },
+    "/ecd/network-packages/{NetworkPackageId}": {
+      "delete": {
+        "operationId": "ECD.DeleteNetworkPackages",
+        "x-operation-name": "DeleteNetworkPackages",
+        "x-operation-call": {"product":"ecd","version":"2020-09-30","style":"RPC","protocol":"HTTPS","method":"POST","path":"/","endpoint":"ecd.{region}.aliyuncs.com","request_body_type":"formData","body_type":"json","parameter_position":"query"}
+      }
+    },
+    "/ecd/network-packages/{NetworkPackageId}/dissociate": {
+      "post": {
+        "operationId": "ECD.DissociateNetworkPackage",
+        "x-operation-name": "DissociateNetworkPackage",
+        "x-operation-call": {"product":"ecd","version":"2020-09-30","style":"RPC","protocol":"HTTPS","method":"POST","path":"/","endpoint":"ecd.{region}.aliyuncs.com","request_body_type":"formData","body_type":"json","parameter_position":"query"}
+      }
+    },
     "/ecd/office-sites": {
       "get": {
         "operationId": "ECD.DescribeOfficeSites",
@@ -4344,6 +4365,7 @@
     {"nativeType": "ACS::CR::Namespace", "class": "container.registry_namespace", "displayName": "Container Registry Namespace", "scopeKinds": ["region"]},
     {"nativeType": "ACS::CR::Repository", "class": "container.repository", "displayName": "Container Registry Repository", "scopeKinds": ["region"]},
     {"nativeType": "ACS::ECD::Desktop", "class": "compute.virtual_desktop", "displayName": "Elastic Desktop", "scopeKinds": ["region"]},
+    {"nativeType": "ACS::ECD::NetworkPackage", "class": "network.bandwidth_package", "displayName": "Wuying Internet Premium Bandwidth", "scopeKinds": ["region"]},
     {"nativeType": "ACS::ECD::OfficeSite", "class": "network.virtual_desktop_network", "displayName": "Elastic Desktop Office Network", "scopeKinds": ["region"]},
     {"nativeType": "ACS::ECD::PolicyGroup", "class": "security.policy", "displayName": "Elastic Desktop Policy", "scopeKinds": ["region"]},
     {"nativeType": "ACS::ECS::Disk", "class": "storage.block", "displayName": "ECS Disk", "scopeKinds": ["region"]},

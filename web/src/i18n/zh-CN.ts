@@ -1072,6 +1072,8 @@ const zhCN: Messages = {
     "该公开自定义镜像会先自动转为私有镜像，再执行删除。",
   "error.private_endpoint_disconnect":
     "保留应用 {app_name}，解除其通过终端节点 {endpoint_id} 的 {access} 私网访问。",
+  "error.ecd_network_package_dissociation":
+    "删除精品带宽前将解绑办公网络 {office_site_id}，办公网络内的云电脑会失去公网访问权限，精品带宽限速规则将被清除。",
   "error.scaling_group_force_delete":
     "该伸缩组仍包含 {instance_count} 个实例；强制删除时会一并释放。",
   "error.arc_shared_license_removal":

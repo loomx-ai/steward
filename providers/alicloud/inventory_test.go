@@ -957,7 +957,7 @@ func TestEmbeddedCatalogAndStrictSpecsCompile(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load Alibaba Cloud provider bundle: %v", err)
 	}
-	if bundle.Provider != asset.ProviderAliCloud || len(bundle.Specs) != 204 || len(bundle.Hash) != 64 {
+	if bundle.Provider != asset.ProviderAliCloud || len(bundle.Specs) != 205 || len(bundle.Hash) != 64 {
 		t.Fatalf("compiled bundle provider=%s specs=%d hash=%s", bundle.Provider, len(bundle.Specs), bundle.Hash)
 	}
 }

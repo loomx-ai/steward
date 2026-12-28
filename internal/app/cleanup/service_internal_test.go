@@ -62,6 +62,26 @@ func TestAppendSelectionWarningsDescribesPublicImagePreparation(t *testing.T) {
 	}
 }
 
+func TestAppendSelectionWarningsShowsBoundNetworkPackageImpact(t *testing.T) {
+	t.Parallel()
+
+	value := asset.Asset{
+		ID:         "bandwidth-a",
+		Identity:   asset.Identity{Provider: asset.ProviderAliCloud, NativeType: "ACS::ECD::NetworkPackage"},
+		Normalized: map[string]any{"chargeType": "PostPaid", "officeSiteId": "cn-hangzhou+dir-a"},
+	}
+	solved := plan.Result{Steps: []plan.CleanupTaskStep{{AssetID: value.ID, Action: "delete"}}}
+	warnings := appendSelectionWarnings(nil, plan.Input{Assets: []asset.Asset{value}}, solved)
+	if len(warnings) != 1 || warnings[0].Code != plan.WarningECDNetworkPackageDissociation ||
+		warnings[0].AssetID != value.ID || warnings[0].Evidence["office_site_id"] != "cn-hangzhou+dir-a" {
+		t.Fatalf("warnings=%+v", warnings)
+	}
+	delete(value.Normalized, "officeSiteId")
+	if warnings := appendSelectionWarnings(nil, plan.Input{Assets: []asset.Asset{value}}, solved); len(warnings) != 0 {
+		t.Fatalf("unbound package warnings=%+v", warnings)
+	}
+}
+
 func TestAppendSelectionWarningsDescribesScalingGroupForceDelete(t *testing.T) {
 	t.Parallel()
 

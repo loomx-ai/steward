@@ -808,7 +808,7 @@ describe("cloudConsoleURL", () => {
       return spec.nativeType && spec.template && url ? [] : [spec.name];
     });
 
-    expect(alicloudSpecs).toHaveLength(204);
+    expect(alicloudSpecs).toHaveLength(205);
     expect(invalid).toEqual([]);
   });
 

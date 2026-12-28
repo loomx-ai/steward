@@ -43052,6 +43052,40 @@
      ],
      "risk_type": "high"
     },
+    "DeleteNetworkPackages": {
+     "deprecated": false,
+     "error_codes": [],
+     "methods": [
+      "get",
+      "post"
+     ],
+     "operation_type": "delete",
+     "parameters": [
+      {
+       "in": "query",
+       "name": "NetworkPackageId",
+       "required": true,
+       "type": "array"
+      },
+      {
+       "in": "query",
+       "name": "RegionId",
+       "required": true,
+       "type": "string"
+      },
+      {
+       "in": "query",
+       "name": "ResellerOwnerUid",
+       "required": false,
+       "type": "integer"
+      }
+     ],
+     "path": "",
+     "response_paths": [
+      "RequestId"
+     ],
+     "risk_type": "high"
+    },
     "DeleteOfficeSites": {
      "deprecated": false,
      "error_codes": [],
@@ -43332,6 +43366,12 @@
       },
       {
        "in": "query",
+       "name": "ReservePoolId",
+       "required": false,
+       "type": "string"
+      },
+      {
+       "in": "query",
        "name": "ResourceGroupId",
        "required": false,
        "type": "string"
@@ -43376,6 +43416,7 @@
       "Desktops.DataDiskCategory",
       "Desktops.DataDiskSize",
       "Desktops.DesktopDurationList",
+      "Desktops.DesktopDurationList.DisableRemainingNotify",
       "Desktops.DesktopDurationList.OrderInstanceId",
       "Desktops.DesktopDurationList.PackageCreationTime",
       "Desktops.DesktopDurationList.PackageExpiredTime",
@@ -43450,6 +43491,8 @@
       "Desktops.PolicyGroupNameList",
       "Desktops.Progress",
       "Desktops.ProtocolType",
+      "Desktops.ReservePoolId",
+      "Desktops.ReservePoolName",
       "Desktops.ResourceGroups",
       "Desktops.ResourceGroups.Id",
       "Desktops.ResourceGroups.Name",
@@ -43464,6 +43507,7 @@
       "Desktops.StandardStartTime",
       "Desktops.StartTime",
       "Desktops.SubnetId",
+      "Desktops.SubnetName",
       "Desktops.SupportHibernation",
       "Desktops.SystemDiskCategory",
       "Desktops.SystemDiskSize",
@@ -43472,12 +43516,85 @@
       "Desktops.Tags.Value",
       "Desktops.VolumeEncryptionEnabled",
       "Desktops.VolumeEncryptionKey",
+      "Desktops.ZoneId",
       "Desktops.ZoneType",
       "NextToken",
       "PageNumber",
       "PageSize",
       "RequestId",
       "TotalCount"
+     ],
+     "risk_type": "none"
+    },
+    "DescribeNetworkPackages": {
+     "deprecated": false,
+     "error_codes": [],
+     "methods": [
+      "get",
+      "post"
+     ],
+     "operation_type": "get",
+     "parameters": [
+      {
+       "in": "query",
+       "name": "InternetChargeType",
+       "required": false,
+       "type": "string"
+      },
+      {
+       "in": "query",
+       "name": "MaxResults",
+       "required": false,
+       "type": "integer"
+      },
+      {
+       "in": "query",
+       "name": "NetworkPackageId",
+       "required": false,
+       "type": "array"
+      },
+      {
+       "in": "query",
+       "name": "NextToken",
+       "required": false,
+       "type": "string"
+      },
+      {
+       "in": "query",
+       "name": "RegionId",
+       "required": true,
+       "type": "string"
+      },
+      {
+       "in": "query",
+       "name": "Tag",
+       "required": false,
+       "type": "array"
+      }
+     ],
+     "path": "",
+     "response_paths": [
+      "NetworkPackages",
+      "NetworkPackages.Bandwidth",
+      "NetworkPackages.BusinessStatus",
+      "NetworkPackages.CreateTime",
+      "NetworkPackages.EipAddresses",
+      "NetworkPackages.ExpiredTime",
+      "NetworkPackages.InternetChargeType",
+      "NetworkPackages.NetworkPackageId",
+      "NetworkPackages.NetworkPackageStatus",
+      "NetworkPackages.OfficeSiteId",
+      "NetworkPackages.OfficeSiteName",
+      "NetworkPackages.OfficeSiteVpcType",
+      "NetworkPackages.PayType",
+      "NetworkPackages.ReservationActiveTime",
+      "NetworkPackages.ReservationBandwidth",
+      "NetworkPackages.ReservationInternetChargeType",
+      "NetworkPackages.Tags",
+      "NetworkPackages.Tags.Key",
+      "NetworkPackages.Tags.Value",
+      "NextToken",
+      "RequestId"
      ],
      "risk_type": "none"
     },
@@ -43627,6 +43744,8 @@
       "OfficeSites.TotalEdsCountForGroup",
       "OfficeSites.TotalResourceAmount",
       "OfficeSites.TrustPassword",
+      "OfficeSites.UpmDomainId",
+      "OfficeSites.UpmStatus",
       "OfficeSites.VSwitchIds",
       "OfficeSites.VpcId",
       "OfficeSites.VpcType",
@@ -43709,6 +43828,12 @@
       "DescribePolicyGroups.AdminKeyboardOnFullScreen",
       "DescribePolicyGroups.AdminKeyboardOnWindows",
       "DescribePolicyGroups.AppContentProtection",
+      "DescribePolicyGroups.AppScreenshotBuckets",
+      "DescribePolicyGroups.AppScreenshotBuckets.BucketName",
+      "DescribePolicyGroups.AppScreenshotBuckets.BucketRegionId",
+      "DescribePolicyGroups.AppScreenshotNoticeColor",
+      "DescribePolicyGroups.AppScreenshotNoticeEn",
+      "DescribePolicyGroups.AppScreenshotNoticeZh",
       "DescribePolicyGroups.AuthorizeAccessPolicyRules",
       "DescribePolicyGroups.AuthorizeAccessPolicyRules.CidrIp",
       "DescribePolicyGroups.AuthorizeAccessPolicyRules.Description",
@@ -43721,6 +43846,7 @@
       "DescribePolicyGroups.AuthorizeSecurityPolicyRules.Priority",
       "DescribePolicyGroups.AuthorizeSecurityPolicyRules.Type",
       "DescribePolicyGroups.AutoReconnect",
+      "DescribePolicyGroups.AutoSaveAppScreenshot",
       "DescribePolicyGroups.CameraRedirect",
       "DescribePolicyGroups.ClientControlMenu",
       "DescribePolicyGroups.ClientCreateSnapshot",
@@ -43778,6 +43904,7 @@
       "DescribePolicyGroups.FileTransferSizeLimit",
       "DescribePolicyGroups.FileTransferSpeed",
       "DescribePolicyGroups.FileTransferSpeedLocation",
+      "DescribePolicyGroups.FolderSync",
       "DescribePolicyGroups.GpuAcceleration",
       "DescribePolicyGroups.HoverConfigMsg",
       "DescribePolicyGroups.HoverHibernate",
@@ -43790,6 +43917,7 @@
       "DescribePolicyGroups.KeyboardControl",
       "DescribePolicyGroups.LocalDrive",
       "DescribePolicyGroups.MaxReconnectTime",
+      "DescribePolicyGroups.McpService",
       "DescribePolicyGroups.MemoryDownGradeDuration",
       "DescribePolicyGroups.MemoryOverload",
       "DescribePolicyGroups.MemoryProcessors",
@@ -43797,6 +43925,7 @@
       "DescribePolicyGroups.MemoryRateLimit",
       "DescribePolicyGroups.MemorySampleDuration",
       "DescribePolicyGroups.MemorySingleRateLimit",
+      "DescribePolicyGroups.MindCenterConfig",
       "DescribePolicyGroups.MobileRestart",
       "DescribePolicyGroups.MobileSafeMenu",
       "DescribePolicyGroups.MobileShutdown",
@@ -43897,6 +44026,34 @@
       "RequestId"
      ],
      "risk_type": "none"
+    },
+    "DissociateNetworkPackage": {
+     "deprecated": false,
+     "error_codes": [],
+     "methods": [
+      "get",
+      "post"
+     ],
+     "operation_type": "update",
+     "parameters": [
+      {
+       "in": "query",
+       "name": "NetworkPackageId",
+       "required": true,
+       "type": "string"
+      },
+      {
+       "in": "query",
+       "name": "RegionId",
+       "required": true,
+       "type": "string"
+      }
+     ],
+     "path": "",
+     "response_paths": [
+      "RequestId"
+     ],
+     "risk_type": ""
     }
    },
    "endpoints": [
@@ -43998,7 +44155,7 @@
     }
    ],
    "product": "ecd",
-   "source_sha256": "88e767329ce94f8c3b3cf8efe87fa835de052808af25d10879b7335687079f4f",
+   "source_sha256": "d2e5f17ed4421c0c73ba8567f135a21f010147e4533092919150984ff58aa283",
    "source_uri": "https://api.aliyun.com/meta/v1/products/ecd/versions/2020-09-30/api-docs.json",
    "style": "RPC",
    "version": "2020-09-30"

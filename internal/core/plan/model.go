@@ -137,6 +137,7 @@ const (
 	WarningScanCoverageIncomplete        WarningCode = "scan_coverage_incomplete"
 	WarningPublicImageMadePrivate        WarningCode = "pre_delete_image_visibility_change"
 	WarningPrivateEndpointDisconnect     WarningCode = "private_endpoint_disconnect"
+	WarningECDNetworkPackageDissociation WarningCode = "ecd_network_package_dissociation"
 	WarningScalingGroupForceDelete       WarningCode = "scaling_group_force_delete"
 	WarningArcMachineRegistrationRemoval WarningCode = "arc_machine_registration_removal"
 	WarningArcExtensionRemoval           WarningCode = "arc_extension_removal"
