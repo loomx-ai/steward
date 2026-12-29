@@ -66,6 +66,7 @@ import { ConnectionValidationError } from "./ConnectionValidationError";
 import { ConnectionRegions } from "./ConnectionRegions";
 import { NotificationSettings } from "./NotificationSettings";
 import { ScheduleSettings } from "./ScheduleSettings";
+import { StatisticsSettings } from "./StatisticsSettings";
 import { SettingsNavigation, type SettingsSection } from "./SettingsNavigation";
 
 export function SettingsView({
@@ -297,6 +298,10 @@ export function SettingsView({
                   }
                 />
               </SettingsGroup>
+              {auth.mode !== "cloud" &&
+                auth.principal?.roles.includes("admin") && (
+                  <StatisticsSettings />
+                )}
             </>
           )}
 

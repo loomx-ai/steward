@@ -29,6 +29,7 @@ import (
 	"github.com/loomx-ai/steward/internal/persistence"
 	"github.com/loomx-ai/steward/internal/provider/contracts"
 	"github.com/loomx-ai/steward/internal/provider/spec"
+	"github.com/loomx-ai/steward/internal/telemetry"
 	"github.com/loomx-ai/steward/internal/transport/events"
 	"github.com/loomx-ai/steward/internal/workloadidentity"
 )
@@ -50,6 +51,7 @@ type NetworkTargetDirectory interface {
 }
 
 type Dependencies struct {
+	Usage            *telemetry.Client
 	WorkloadIdentity *workloadidentity.Broker
 	Repositories     persistence.Repositories
 	CleanupTasks     *cleanup.Service
@@ -91,6 +93,13 @@ func NewRouter(dependencies Dependencies) http.Handler {
 	router.Get("/api/session", api.session)
 	router.Route("/api", func(router chi.Router) {
 		router.Use(authenticate(dependencies.Authenticator))
+		if dependencies.AuthMode != "cloud" {
+			if dependencies.Usage != nil {
+				router.Use(api.observeUsage)
+			}
+			router.Get("/statistics", requireRole(RoleAdmin, api.statistics))
+			router.Put("/statistics", requireRole(RoleAdmin, api.statistics))
+		}
 		router.Get("/providers", requireRole(RoleViewer, api.listProviders))
 		router.Get("/providers/catalog", requireRole(RoleViewer, api.listCatalog))
 		router.Post("/providers/{provider}/oauth/flows", requireRole(RoleAdmin, api.startOAuthFlow))

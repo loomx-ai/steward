@@ -12,6 +12,8 @@ on:
       - 'scripts/test_install.py'
       - 'install.sh'
       - 'internal/cli/**'
+      - 'internal/checkpoint/**'
+      - 'internal/telemetry/**'
       - 'internal/persistence/migrate*'
       - 'internal/server/**'
       - 'internal/webui/**'
@@ -120,8 +122,13 @@ jobs:
       - name: Build standalone binary
         env:
           EXTENSION: ${{ matrix.extension }}
+          STEWARD_POSTHOG_TOKEN: ${{ github.repository == 'loomx-ai/steward' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.STEWARD_POSTHOG_TOKEN || '' }}
         run: |
           flags="-s -w -X main.version=$VERSION"
+          if [[ "$GITHUB_REPOSITORY" == loomx-ai/steward && "$GITHUB_EVENT_NAME" == push && "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$VERSION" != 0.0.0 ]]; then
+            python3 -c 'import hashlib,os,sys; sys.exit(0 if hashlib.sha256(os.environ["STEWARD_POSTHOG_TOKEN"].encode()).hexdigest()=="b95337cef2dab414e7804111a8498c03145a8ca696ca609064a52de7037a1eff" else "Missing or incorrect Steward production project token")'
+            flags="$flags -X github.com/loomx-ai/steward/internal/telemetry.ProjectToken=$STEWARD_POSTHOG_TOKEN"
+          fi
           if [[ "$GOOS" == linux ]]; then flags="$flags -linkmode external -extldflags -static"; fi
           go build -trimpath -tags 'withassets,netgo,osusergo,sqlite_omit_load_extension,sqlite_fts5' -ldflags "$flags" -o "bin/steward$EXTENSION" ./cmd/steward
       - name: Smoke test native binary

@@ -8,6 +8,8 @@ import {
   createConnection,
   deleteConnection,
   getOAuthFlow,
+  getStatistics,
+  setStatistics,
   listOAuthFlowTargets,
   listConnectionRegions,
   listConnections,
@@ -39,6 +41,8 @@ vi.mock("@/api/client", () => ({
   deleteConnection: vi.fn(),
   excludeConnectionRegion: vi.fn(),
   getOAuthFlow: vi.fn(),
+  getStatistics: vi.fn(),
+  setStatistics: vi.fn(),
   listOAuthFlowTargets: vi.fn(),
   listConnectionRegions: vi.fn().mockResolvedValue({ items: [] }),
   listConnections: vi.fn(),
@@ -111,6 +115,12 @@ beforeEach(() => {
   vi.mocked(createConnection).mockReset();
   vi.mocked(deleteConnection).mockReset();
   vi.mocked(getOAuthFlow).mockReset();
+  vi.mocked(getStatistics).mockReset().mockResolvedValue({
+    available: false,
+    enabled: false,
+    features: false,
+  });
+  vi.mocked(setStatistics).mockReset();
   vi.mocked(listOAuthFlowTargets).mockReset().mockResolvedValue([]);
   vi.mocked(listConnectionRegions).mockReset().mockResolvedValue({ items: [] });
   vi.mocked(renameConnection).mockReset();
@@ -145,6 +155,46 @@ beforeEach(() => {
 });
 
 afterEach(() => vi.unstubAllGlobals());
+
+it("requires a separate choice for feature statistics after re-enabling", async () => {
+  vi.mocked(getStatistics).mockResolvedValue({
+    available: true,
+    enabled: true,
+    features: false,
+  });
+  vi.mocked(setStatistics).mockImplementation(async (preference) => ({
+    ...preference,
+    available: true,
+  }));
+  const user = userEvent.setup();
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <LocaleProvider>
+        <ThemeProvider>
+          <SettingsView />
+        </ThemeProvider>
+      </LocaleProvider>
+    </QueryClientProvider>,
+  );
+  const basic = await screen.findByRole("switch", {
+    name: "Share installation statistics",
+  });
+  const feature = { name: "Include feature usage" };
+  expect(basic).toBeChecked();
+  expect(screen.getByRole("switch", feature)).not.toBeChecked();
+  await user.click(screen.getByRole("switch", feature));
+  await waitFor(() =>
+    expect(screen.getByRole("switch", feature)).toBeChecked(),
+  );
+  await user.click(basic);
+  await waitFor(() => expect(screen.queryByRole("switch", feature)).toBeNull());
+  expect(vi.mocked(setStatistics).mock.calls[1][0]).toEqual({
+    enabled: false,
+    features: false,
+  });
+  await user.click(basic);
+  expect(await screen.findByRole("switch", feature)).not.toBeChecked();
+});
 
 it("selects Alibaba Cloud site independently from credentials and keeps it immutable on replacement", async () => {
   const providers: ProviderDescriptor[] = [

@@ -50,6 +50,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/workspaces v1.81.1
 	github.com/aws/smithy-go v1.28.1
 	github.com/go-chi/chi/v5 v5.3.0
+	github.com/google/uuid v1.6.0
 	github.com/mattn/go-sqlite3 v1.14.22
 	github.com/pressly/goose/v3 v3.27.2
 	github.com/robfig/cron/v3 v3.0.1

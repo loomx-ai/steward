@@ -3,7 +3,6 @@ package checkpoint
 import (
 	"context"
 	"encoding/json"
-	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -14,6 +13,8 @@ import (
 	"testing"
 	"time"
 )
+
+const SignatureFileName = "checkpoint_signature"
 
 func answer(t *testing.T, response Response) (*httptest.Server, *[]url.Values, *atomic.Int32) {
 	t.Helper()
@@ -37,15 +38,13 @@ func params(t *testing.T, endpoint string, environment map[string]string) Params
 	t.Helper()
 	return Params{
 		Version:   "0.4.1",
-		OS:        "linux",
-		Arch:      "amd64",
 		Directory: t.TempDir(),
 		Endpoint:  endpoint,
 		Getenv:    func(name string) string { return environment[name] },
 	}
 }
 
-func TestCheckReportsVersionPlatformAndSignature(t *testing.T) {
+func TestCheckReportsOnlyVersion(t *testing.T) {
 	server, queries, _ := answer(t, Response{Product: "steward", CurrentVersion: "0.5.0", Outdated: true})
 	p := params(t, server.URL, nil)
 
@@ -57,29 +56,12 @@ func TestCheckReportsVersionPlatformAndSignature(t *testing.T) {
 		t.Fatalf("Check() = %+v, want the newer version reported as outdated", response)
 	}
 	query := (*queries)[0]
-	for field, want := range map[string]string{"version": "0.4.1", "os": "linux", "arch": "amd64"} {
-		if got := query.Get(field); got != want {
-			t.Errorf("query %s = %q, want %q", field, got, want)
-		}
-	}
-	if !signaturePattern.MatchString(query.Get("signature")) {
-		t.Errorf("signature %q is not a random UUID", query.Get("signature"))
-	}
-	// Nothing beyond those four fields may leave the machine.
-	if len(query) != 4 {
-		t.Errorf("request carried %v, want only version, os, arch, and signature", query)
-	}
-
-	info, err := os.Stat(filepath.Join(p.Directory, SignatureFileName))
-	if err != nil {
-		t.Fatalf("stat signature: %v", err)
-	}
-	if permissions := info.Mode().Perm(); permissions != fs.FileMode(0o600) {
-		t.Errorf("signature file mode = %v, want 0600", permissions)
+	if query.Encode() != "version=0.4.1" {
+		t.Errorf("unexpected checkpoint fields: %v", query)
 	}
 }
 
-func TestCheckReusesTheSignatureAndCachesTheAnswer(t *testing.T) {
+func TestCheckCachesTheAnswer(t *testing.T) {
 	server, queries, calls := answer(t, Response{Product: "steward", CurrentVersion: "0.5.0"})
 	p := params(t, server.URL, nil)
 
@@ -94,7 +76,6 @@ func TestCheckReusesTheSignatureAndCachesTheAnswer(t *testing.T) {
 		t.Fatalf("service was asked %d times within a day, want 1", got)
 	}
 
-	// A day later the answer is asked for again, with the same signature.
 	p.Now = func() time.Time { return time.Now().Add(25 * time.Hour) }
 	if _, err := Check(context.Background(), p); err != nil {
 		t.Fatalf("third Check() error: %v", err)
@@ -102,8 +83,8 @@ func TestCheckReusesTheSignatureAndCachesTheAnswer(t *testing.T) {
 	if got := calls.Load(); got != 2 {
 		t.Fatalf("service was asked %d times, want 2", got)
 	}
-	if first, second := (*queries)[0].Get("signature"), (*queries)[1].Get("signature"); first != second {
-		t.Errorf("signature changed between checks: %q then %q", first, second)
+	if (*queries)[1].Has("signature") {
+		t.Error("cache refresh sent a signature")
 	}
 }
 
@@ -275,19 +256,20 @@ func TestCheckStripsTerminalControlAndInsecureLinks(t *testing.T) {
 	}
 }
 
-func TestCheckReplacesAnUnusableSignature(t *testing.T) {
+func TestCheckLeavesExistingSignaturePrivate(t *testing.T) {
 	server, queries, _ := answer(t, Response{Product: "steward"})
 	p := params(t, server.URL, nil)
 	path := filepath.Join(p.Directory, SignatureFileName)
-	if err := os.WriteFile(path, []byte("not-a-uuid\n"), 0o600); err != nil {
+	const previous = "65e2a478-d28f-4638-beef-5f4542fa9001\n"
+	if err := os.WriteFile(path, []byte(previous), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
 	if _, err := Check(context.Background(), p); err != nil {
 		t.Fatalf("Check() error: %v", err)
 	}
-	if !signaturePattern.MatchString((*queries)[0].Get("signature")) {
-		t.Errorf("signature %q was not replaced", (*queries)[0].Get("signature"))
+	if content, err := os.ReadFile(path); err != nil || string(content) != previous || (*queries)[0].Has("signature") {
+		t.Error("release check modified or sent the previous signature")
 	}
 }
 

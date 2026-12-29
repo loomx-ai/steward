@@ -253,6 +253,13 @@ const zhCN: Messages = {
   "auth.sessionUnavailable": "无法连接 Steward。请确认服务正在运行后重试。",
   "settings.title": "设置",
   "settings.general": "常规",
+  "statistics.privacy": "隐私",
+  "statistics.installation": "分享安装统计",
+  "statistics.detail":
+    "向美国区 PostHog 发送随机安装标识、版本、系统和架构。关闭后清空本服务器的待发统计。",
+  "statistics.features": "同时分享功能使用情况",
+  "statistics.featuresDetail":
+    "统计本服务器每天用过的功能及请求是否成功。不包含账号、凭据或资源详情。",
   "settings.account": "账户",
   "settings.cloudConnections": "云连接",
   "settings.language": "语言",

@@ -16,6 +16,7 @@ import (
 
 	"github.com/loomx-ai/steward/internal/datadir"
 	"github.com/loomx-ai/steward/internal/server"
+	"github.com/loomx-ai/steward/internal/telemetry"
 	httptransport "github.com/loomx-ai/steward/internal/transport/http"
 	"github.com/loomx-ai/steward/internal/workloadidentity"
 	"github.com/spf13/cobra"
@@ -102,7 +103,9 @@ func newServerStartCommand(version string) *cobra.Command {
 			}
 			defer os.Remove(statusPath)
 			fmt.Fprintf(cmd.OutOrStdout(), tr("Steward server listening on %s\n", "Steward 服务已在 %s 监听\n"), serverURL(addr))
+			usage, _ := cmd.Context().Value(usageKey{}).(*telemetry.Client)
 			return server.Run(ctx, server.Config{
+				Usage:               usage,
 				Addr:                addr,
 				DBDriver:            dbDriver,
 				DSN:                 dsn,

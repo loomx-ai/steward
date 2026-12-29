@@ -53,29 +53,29 @@ The server schedules [scheduled scans](./schedules.md) itself; there is nothing 
 
 Steward asks `checkpoint.loomx.ai` whether a newer release exists and whether a security advisory applies to the version you run. `steward version` shows the answer, every command shows an applicable advisory, and a running server checks again once a day.
 
-The request carries four values and nothing else:
-
-| Value | Example |
-| --- | --- |
-| Running version | `0.3.1` |
-| Operating system | `linux` |
-| Architecture | `amd64` |
-| Signature | `4f0b…`, a random UUID kept in `~/.steward/checkpoint_signature` |
-
-The signature lets LoomX count one installation once and avoid repeating an advisory. It is random: nothing about you, the machine, or the network goes into it. Delete the file to get a new one. Your inventory, connections, credentials, scan results, and the commands you run are never sent.
-
-The answer is cached in `~/.steward/checkpoint_cache` for a day, so a machine contacts the service at most once a day however many commands it runs. A check times out after three seconds and fails silently; no command depends on it.
+The only query parameter is the running version. Steward leaves any previous `checkpoint_signature` file untouched and no longer sends it. The response is cached in `checkpoint_cache` for 24 hours or until the version changes. A failed check times out after three seconds by default and does not stop the command.
 
 | Variable | Purpose | Default |
 | --- | --- | --- |
-| `STEWARD_CHECKPOINT_DISABLE` | Any value other than `0` turns the check off | — |
+| `STEWARD_CHECKPOINT_DISABLE` | A nonempty value other than `0` turns off checks and statistics | — |
 | `DO_NOT_TRACK` | Same as above | — |
-| `STEWARD_CHECKPOINT_SIGNATURE_DISABLE` | Keep checking, but send no signature | — |
+| `STEWARD_CHECKPOINT_SIGNATURE_DISABLE` | Pause statistics and keep checking for releases | — |
+| `STEWARD_TELEMETRY_DISABLE` | Same as above | — |
 | `STEWARD_CHECKPOINT_URL` | Endpoint to ask | `https://checkpoint.loomx.ai` |
 | `STEWARD_CHECKPOINT_TIMEOUT` | Request timeout as a Go duration | `3s` |
 
-Checks are also off in continuous integration: when `CI` is set (GitHub Actions, GitLab, CircleCI, Travis, Buildkite, Bitbucket), or when `TF_BUILD`, `JENKINS_URL`, `TEAMCITY_VERSION`, or `CODEBUILD_BUILD_ID` is set. A value of `0` or `false` does not count as CI. CI jobs start from a fresh home directory, so a check there would count a new installation on every run.
+Checks and statistics are off in continuous integration. Steward detects `CI`, `TF_BUILD`, `JENKINS_URL`, `TEAMCITY_VERSION` and `CODEBUILD_BUILD_ID`. Empty values, `0` and `false` do not count as CI.
 
 `steward update` downloads from GitHub Releases directly, so updating still works with checks turned off.
+
+## Installation statistics
+
+Official stable releases enable basic statistics by default. To opt out before first use, set `STEWARD_TELEMETRY_DISABLE=1` for both the server and CLI. These environment switches pause sending and collection for the current process. A custom checkpoint service also pauses statistics. Source builds, previews and Steward Cloud servers do not participate.
+
+Steward sends a random installation ID, version, operating system, architecture, event ID and time to PostHog in the US over HTTPS at `us.i.posthog.com`. The ID belongs to a data directory. Multiple people using one server count as one installation. A command or the daily check-in of a running server can contribute one check-in per UTC day and version. PostHog discards client IPs. Geolocation and person profiles are disabled. The production project currently retains events for two years.
+
+An administrator can turn off **Settings → General → Privacy → Share installation statistics**. This applies to all commands using the same data directory, persists across restarts and clears the local queue and ID. Enabling it again creates a new ID. It does not recall events already sent. Offline events in `statistics/production/usage.sqlite` can be retried for up to 24 hours from creation. Expired rows are removed when the sender runs.
+
+**Include feature usage** starts off. If enabled, Steward records which features the server handled each day and whether the API accepted or rejected a request or returned a server error. A successful request to start a scan or cleanup does not establish its final outcome. Turning this option off removes pending feature events. Statistics exclude commands, request text, accounts, credentials, connections, inventory, resource identifiers, scan results and audit contents.
 
 [Network access and sign-in →](./deployment.md#network)

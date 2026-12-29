@@ -30,6 +30,7 @@ import (
 	"github.com/loomx-ai/steward/internal/persistence/sqlite"
 	"github.com/loomx-ai/steward/internal/provider/contracts"
 	providerruntime "github.com/loomx-ai/steward/internal/provider/runtime"
+	"github.com/loomx-ai/steward/internal/telemetry"
 	httptransport "github.com/loomx-ai/steward/internal/transport/http"
 	"github.com/loomx-ai/steward/internal/webui"
 	"github.com/loomx-ai/steward/internal/workloadidentity"
@@ -40,6 +41,7 @@ import (
 )
 
 type Config struct {
+	Usage               *telemetry.Client
 	OIDC                workloadidentity.Config
 	Addr                string
 	DBDriver            string
@@ -202,6 +204,7 @@ func Run(ctx context.Context, config Config) error {
 		}
 	}
 	apiHandler := httptransport.NewRouter(httptransport.Dependencies{
+		Usage:            config.Usage,
 		WorkloadIdentity: oidc,
 		Repositories:     repositories, CleanupTasks: planner, Connections: connectionService, Regions: regionService, RegionRefreshes: regionQueue, Scans: scanCreator, ScanControls: scanControls, Schedules: schedules, Notifications: notifications, NetworkTargets: registry, Topology: topologyService, Bundles: registry, Providers: registry, OAuthFlows: oauthFlows, Authenticator: authenticator,
 		SSEPollInterval: config.PollInterval,

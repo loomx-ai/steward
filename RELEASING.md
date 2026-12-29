@@ -16,6 +16,19 @@ linking; macOS targets 14+. Release tooling does not require GoReleaser Pro.
    `steward.rb`, `steward.json`, and `checksums.txt`, verifies both manifests, and
    commits them using the tap's own `GITHUB_TOKEN`. It runs every 15 minutes and
    supports manual dispatch. GitHub schedules may be delayed.
+4. Set `STEWARD_POSTHOG_TOKEN` as a repository Actions variable using the
+   write-only Steward production project token. The stable tag build and
+   `internal/telemetry/usage.go` check the same SHA-256 fingerprint. Update
+   both checks together when rotating the token. Keep personal API keys out
+   of the build. The project token is visible in the distributed binary.
+
+The `loomx-ai/steward` stable tag workflow embeds the token via `-X`.
+Pull requests, forks, manual builds, prereleases and `make build` omit it.
+CI and `scripts/smoke-release.py` suppress collection even in a stamped binary.
+For isolated integration tests, use `main.version=0.0.0`, the validation
+project's write-only token for `github.com/loomx-ai/steward/internal/telemetry.ProjectToken`
+and an empty temporary `STEWARD_HOME`. Never run a production build to seed
+test data. See the [statistics controls](docs/content/en/configuration.md#installation-statistics).
 
 No cross-repository token or deploy key is required. Deploy keys are disabled by
 repository policy. After a stable release, dispatch `sync.yml` in the tap to make

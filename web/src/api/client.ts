@@ -60,6 +60,25 @@ export function getSession(): Promise<Session> {
   return request<Session>("/api/session", { cache: "no-store" });
 }
 
+interface Statistics {
+  available: boolean;
+  enabled: boolean;
+  features: boolean;
+}
+
+export function getStatistics() {
+  return request<Statistics>("/api/statistics", { cache: "no-store" });
+}
+
+export function setStatistics(
+  preference: Pick<Statistics, "enabled" | "features">,
+) {
+  return request<Statistics>("/api/statistics", {
+    method: "PUT",
+    body: JSON.stringify(preference),
+  });
+}
+
 export function setAccessTokenProvider(provider: () => string | undefined) {
   accessTokenProvider = provider;
 }

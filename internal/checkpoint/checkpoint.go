@@ -1,19 +1,10 @@
 // Package checkpoint asks the LoomX checkpoint service whether a newer Steward
 // release exists and whether a security bulletin applies to this build.
-//
-// The request carries the running version, the operating system, the
-// architecture, and a random signature that identifies the installation
-// without identifying its user. Nothing about the inventory, the configured
-// connections, or the command being run is sent. Set STEWARD_CHECKPOINT_DISABLE
-// or DO_NOT_TRACK to switch the request off entirely; it is also off in
-// continuous integration.
 package checkpoint
 
 import (
 	"context"
-	"crypto/rand"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -21,7 +12,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strings"
 	"time"
 )
@@ -32,10 +22,7 @@ const (
 	// Product names this program to the service.
 	Product = "steward"
 
-	// SignatureFileName holds the installation signature inside the data
-	// directory, and CacheFileName the last answer.
-	SignatureFileName = "checkpoint_signature"
-	CacheFileName     = "checkpoint_cache"
+	CacheFileName = "checkpoint_cache"
 
 	defaultTimeout = 3 * time.Second
 	// A check is answered from the cache for a day, so a machine reaches the
@@ -72,12 +59,7 @@ type Response struct {
 // Params configures a check. Only Version and Directory are required.
 type Params struct {
 	// Version is the running build, such as "0.4.1" or "dev".
-	Version string
-	// OS and Arch default to the values this binary was built for.
-	OS   string
-	Arch string
-	// Directory holds the signature and cache files; checks run without
-	// either when it is empty.
+	Version   string
 	Directory string
 	// Endpoint overrides DefaultEndpoint.
 	Endpoint string
@@ -92,11 +74,7 @@ type Params struct {
 	Now    func() time.Time
 }
 
-var (
-	versionPattern   = regexp.MustCompile(`^(?:dev|[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?)$`)
-	signaturePattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
-	platformPattern  = regexp.MustCompile(`^[a-z0-9]{1,16}$`)
-)
+var versionPattern = regexp.MustCompile(`^(?:dev|[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?)$`)
 
 // normalizeVersion trims the leading v a tag carries and reports any build
 // this service cannot place on the release line — a `git describe` string from
@@ -181,15 +159,6 @@ func Check(ctx context.Context, params Params) (*Response, error) {
 	if Disabled(params.getenv) {
 		return nil, nil
 	}
-	if params.OS == "" {
-		params.OS = runtime.GOOS
-	}
-	if params.Arch == "" {
-		params.Arch = runtime.GOARCH
-	}
-	if !platformPattern.MatchString(params.OS) || !platformPattern.MatchString(params.Arch) {
-		return nil, fmt.Errorf("invalid platform %s_%s", params.OS, params.Arch)
-	}
 	params.Version = normalizeVersion(params.Version)
 
 	cachePath := params.path(CacheFileName)
@@ -203,11 +172,6 @@ func Check(ctx context.Context, params Params) (*Response, error) {
 	}
 	query := url.Values{}
 	query.Set("version", params.Version)
-	query.Set("os", params.OS)
-	query.Set("arch", params.Arch)
-	if signature, err := params.signature(); err == nil && signature != "" {
-		query.Set("signature", signature)
-	}
 	endpoint.Path = strings.TrimRight(endpoint.Path, "/") + "/v1/check/" + Product
 	endpoint.RawQuery = query.Encode()
 
@@ -343,57 +307,6 @@ func (p Params) path(name string) string {
 	}
 	return filepath.Join(p.Directory, name)
 }
-
-// signature returns the installation signature, creating one when this is the
-// first check. It is a random UUID: it identifies the installation across
-// checks so a release is counted once, and carries nothing derived from the
-// machine, the network, or the user. Deleting the file issues a new one.
-func (p Params) signature() (string, error) {
-	path := p.path(SignatureFileName)
-	if path == "" {
-		return "", nil
-	}
-	if value := strings.TrimSpace(p.getenv("STEWARD_CHECKPOINT_SIGNATURE_DISABLE")); value != "" && value != "0" {
-		return "", nil
-	}
-	content, err := os.ReadFile(path)
-	if err == nil {
-		first, _, _ := strings.Cut(string(content), "\n")
-		if first = strings.TrimSpace(first); signaturePattern.MatchString(first) {
-			return first, nil
-		}
-	} else if !errors.Is(err, os.ErrNotExist) {
-		return "", err
-	}
-	signature, err := newSignature()
-	if err != nil {
-		return "", err
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return "", err
-	}
-	if err := os.WriteFile(path, []byte(signature+"\n\n"+signatureNotice), 0o600); err != nil {
-		return "", err
-	}
-	return signature, nil
-}
-
-func newSignature() (string, error) {
-	var b [16]byte
-	if _, err := rand.Read(b[:]); err != nil {
-		return "", err
-	}
-	b[6] = b[6]&0x0f | 0x40
-	b[8] = b[8]&0x3f | 0x80
-	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16]), nil
-}
-
-const signatureNotice = `This is a randomly generated identifier Steward sends when it checks for a
-newer release, so that one installation is counted once and a security
-bulletin is not repeated. It is not derived from anything about you or this
-machine. Delete this file to be issued a new one, or set
-STEWARD_CHECKPOINT_DISABLE=1 to stop checking for releases altogether.
-`
 
 type cacheFile struct {
 	Version   string    `json:"version"`

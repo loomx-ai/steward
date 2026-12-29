@@ -261,6 +261,13 @@ const enUS = {
     "Could not connect to Steward. Check that the server is running and try again.",
   "settings.title": "Settings",
   "settings.general": "General",
+  "statistics.privacy": "Privacy",
+  "statistics.installation": "Share installation statistics",
+  "statistics.detail":
+    "Send a random installation ID, version, OS and architecture to PostHog in the US. Turning this off clears pending statistics for this server.",
+  "statistics.features": "Include feature usage",
+  "statistics.featuresDetail":
+    "Share which features were used on this server each day and whether requests succeeded. Accounts, credentials and resource details stay private.",
   "settings.account": "Account",
   "settings.cloudConnections": "Cloud connections",
   "settings.language": "Language",
